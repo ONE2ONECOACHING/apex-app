@@ -262,26 +262,32 @@ const CoachClientEditPage = {
       </div>`;
   },
 
-  // Plans cardio en cours : séances cochées « faite » de la phase en cours seulement
+  // Plans cardio en cours : séances cochées « faite » des phases suivies (cochées
+  // « actives » dans le plan, sinon la phase en cours), une ligne par phase
   _cardioHtml() {
     const plans = (this.cardio || []).filter(p => p.actif);
     if (!plans.length) return '';
     const jour = d => new Date(d + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
     return plans.map(p => {
       const a = avancementCardio(p);
-      const ph = a.phase;
+      const suivies = a.suivies.filter(x => x.phase.seances.length);
+      const nb = Math.max(0, ...suivies.map(x => x.phase.seances.length));
+      const info = a.choisies
+        ? suivies.map(x => `${escHtml(x.phase.nom || 'Phase')} : ${x.prochaine ? `séance ${x.prochaine}` : 'finie'}`).join(' · ')
+        : (a.prochaine ? `prochaine : séance ${a.prochaine.n}` : 'plan terminé');
       return `
         <div class="st-cardio">
           <div class="st-cardio-tete" onclick="Router.navigate('coach-cardio-plan',{clientId:'${this.client.id}',planId:'${p.id}'})">
             <span>🏃 ${escHtml(p.nom)}</span>
-            <span class="st-cardio-info">${a.prochaine ? `prochaine : séance ${a.prochaine.n}` : 'plan terminé'} · ${a.faites}/${a.total} faite${a.faites > 1 ? 's' : ''} sur tout le plan · Ouvrir ›</span>
+            <span class="st-cardio-info">${info} · ${a.faites}/${a.total} faite${a.faites > 1 ? 's' : ''} sur tout le plan · Ouvrir ›</span>
           </div>
-          ${ph && ph.seances.length ? `
+          ${suivies.length ? `
           <div style="overflow-x:auto;">
             <table class="st-table">
-              <tr><th></th>${ph.seances.map((_, i) => `<th>${i + 1}</th>`).join('')}</tr>
+              <tr><th></th>${Array.from({ length: nb }, (_, i) => `<th>${i + 1}</th>`).join('')}</tr>
+              ${suivies.map(({ phase: ph }) => `
               <tr><th class="st-seance">${escHtml(ph.nom || 'Phase')}</th>${ph.seances.map((s, i) =>
-                `<td><span class="st-case ${s.faite ? 'on' : ''}" data-info="Séance ${i + 1}${s.faite ? ` — faite${s.faite_le ? ' le ' + jour(s.faite_le) : ''}` : ''}"></span></td>`).join('')}</tr>
+                `<td><span class="st-case ${s.faite ? 'on' : ''}" data-info="Séance ${i + 1}${s.faite ? ` — faite${s.faite_le ? ' le ' + jour(s.faite_le) : ''}` : ''}"></span></td>`).join('')}${'<td></td>'.repeat(nb - ph.seances.length)}</tr>`).join('')}
             </table>
           </div>` : '<div style="font-size:12px;color:var(--gray-light);">Aucune séance.</div>'}
         </div>`;

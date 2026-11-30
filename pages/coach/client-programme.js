@@ -106,6 +106,7 @@ const CoachClientProgrammePage = {
     const distance = p.lieu === 'distance';
     const date = new Date(p.cree_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
     const etat = !a.total ? 'Aucune séance'
+      : a.choisies ? a.suivies.map(x => `${escHtml(x.phase.nom || 'Phase')} · ${x.prochaine ? `séance ${x.prochaine}/${x.phase.seances.length} à faire` : 'finie'}`).join('<br>')
       : a.prochaine ? `${escHtml(a.prochaine.phase.nom || 'Phase')} · séance ${a.prochaine.n}/${a.prochaine.phase.seances.length} à faire`
       : 'Toutes les séances sont faites';
     const suivante = a.prochaine ? a.prochaine.phase.seances[a.prochaine.n - 1] : null;

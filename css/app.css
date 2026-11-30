@@ -1718,6 +1718,10 @@ body.resume-replie .fr-replier { right: 5px; }
 .cpc-onglet.ajout { color: var(--gold); }
 .cpc-compte { font-size: 10px; font-weight: 700; background: #F1F1EE; color: var(--gray); border-radius: 999px; padding: 1px 7px; }
 .cpc-phase-barre { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.cpc-active { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 6px 10px; border: 1px solid var(--border-solid); border-radius: 999px; background: var(--white); cursor: pointer; user-select: none; }
+.cpc-active input { accent-color: #16A34A; margin: 0; }
+.cpc-active:has(input:checked) { border-color: #16A34A; color: #15803D; background: #F0FDF4; }
+.cpc-point-actif { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #16A34A; margin-right: 6px; vertical-align: middle; }
 .cpc-phase-nom { width: 260px; height: 36px; font-size: 14px; font-weight: 600; margin: 0; }
 .cpc-colonnes { display: flex; gap: 10px; overflow-x: auto; align-items: stretch; padding-bottom: 2rem; }
 .cpc-seance { flex: 0 0 250px; display: flex; flex-direction: column; gap: 6px; background: var(--white); border: 1px solid var(--border-solid);

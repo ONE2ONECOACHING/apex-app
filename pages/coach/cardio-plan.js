@@ -14,6 +14,9 @@
 // Où en est un plan cardio (lu par db.getCardioPlans) : phase en cours = celle de la
 // prochaine séance à faire (la première non cochée après la dernière cochée) ;
 // tout est fait : la dernière phase. Utilisé par fiche › Infos et le résumé de la fiche.
+// Phases suivies (suivies) : celles que le coach a cochées « actives » (client qui fait
+// deux séances cardio par semaine sur deux phases) ; aucune cochée = la phase en cours.
+// Pour chacune : prochaine = n° de la première séance pas faite de la phase (null = finie).
 function avancementCardio(plan) {
   const phases = [...(plan.cardio_phases || [])].sort((a, b) => a.ordre - b.ordre)
     .map(ph => ({ ...ph, seances: [...(ph.cardio_seances || [])].sort((a, b) => a.ordre - b.ordre) }));
@@ -21,8 +24,13 @@ function avancementCardio(plan) {
   let prochaine = null;
   phases.forEach(ph => ph.seances.forEach((s, i) => { if (s.faite) prochaine = null; else if (!prochaine) prochaine = { phase: ph, n: i + 1 }; }));
   const phase = prochaine ? prochaine.phase : phases[phases.length - 1] || null;
+  const cochees = phases.filter(ph => ph.active);
+  const suivies = (cochees.length ? cochees : phase ? [phase] : []).map(ph => {
+    const i = ph.seances.findIndex(s => !s.faite);
+    return { phase: ph, prochaine: i >= 0 ? i + 1 : null, faites: ph.seances.filter(s => s.faite).length };
+  });
   return {
-    phases, phase, prochaine,
+    phases, phase, prochaine, suivies, choisies: cochees.length > 0,
     faites: toutes.filter(s => s.faite).length, total: toutes.length,
     faitesPhase: phase ? phase.seances.filter(s => s.faite).length : 0,
   };
@@ -107,7 +115,7 @@ const CoachCardioPlanPage = {
       const faites = ph.seances.filter(s => s.faite).length;
       return `<button class="cpc-onglet ${i === this._phase ? 'on' : ''}" data-phase="${i}" title="Glisser pour changer l'ordre"
         onclick="CoachCardioPlanPage.ouvrirPhase(${i})" onpointerdown="CoachCardioPlanPage._ddPhase(event, ${i})">
-        ${escHtml(ph.nom || 'Phase')}${plan && ph.seances.length ? `<span class="cpc-compte">${faites}/${ph.seances.length}</span>` : ''}</button>`;
+        ${plan && ph.active ? '<span class="cpc-point-actif" data-info="Phase active"></span>' : ''}${escHtml(ph.nom || 'Phase')}${plan && ph.seances.length ? `<span class="cpc-compte">${faites}/${ph.seances.length}</span>` : ''}</button>`;
     }).join('');
 
     const colonnes = phase ? phase.seances.map((s, i) => `
@@ -161,6 +169,8 @@ const CoachCardioPlanPage = {
       <div class="cpc-phase-barre">
         <input class="input cpc-phase-nom" value="${escHtml(phase.nom || '')}" placeholder="Nom de la phase"
           oninput="CoachCardioPlanPage.saisirPhase('${phase.id}', this.value)">
+        ${plan ? `<label class="cpc-active" data-info="Cochée : la phase est suivie dans fiche › Infos et le résumé (plusieurs phases possibles). Aucune cochée : la phase de la prochaine séance.">
+          <input type="checkbox" ${phase.active ? 'checked' : ''} onchange="CoachCardioPlanPage.activerPhase('${phase.id}', this.checked)"> Phase active</label>` : ''}
         <button class="btn btn-ghost btn-small" style="color:var(--error);" onclick="CoachCardioPlanPage.supprimerPhase()">Supprimer la phase</button>
       </div>
       <div class="cpm-barre" id="cpmBarre">${this._barreMouvements(phase)}</div>
@@ -227,6 +237,18 @@ const CoachCardioPlanPage = {
     if (btn) btn.firstChild.textContent = valeur || 'Phase';
     const cote = this.cote;
     this._programmer(`phase_${id}`, () => db.majCardioPhase(cote, id, { nom: valeur.trim() || 'Phase' }));
+  },
+
+  // Phase active (plan d'un client) : suivie dans fiche › Infos et le résumé
+  async activerPhase(id, active) {
+    const ph = this.data.phases.find(p => p.id === id);
+    if (!ph) return;
+    const avant = ph.active;
+    ph.active = active;
+    this._render();
+    this._etat('Enregistrement…');
+    try { await db.majCardioPhase('plan', id, { active }); this._etat('✓ Enregistré'); }
+    catch (e) { ph.active = avant; this._render(); this._etat('Erreur : ' + e.message, true); }
   },
 
   // ── Emojis : insérés à l'endroit du curseur, dans le dernier champ utilisé de la séance ──

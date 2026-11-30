@@ -245,12 +245,13 @@ const FicheResume = {
         }).join('')}</tr>`));
     }
     const cardioHtml = cardio.filter(p => p.actif).map(p => {
-      const a = avancementCardio(p);
-      if (!a.phase || !a.phase.seances.length) return '';
+      const suivies = avancementCardio(p).suivies.filter(x => x.phase.seances.length);
+      if (!suivies.length) return '';
+      const nb = Math.max(...suivies.map(x => x.phase.seances.length));
       return `<div class="fr-sous" style="margin-top:8px;">🏃 ${escHtml(p.nom)}</div>`
-        + table(a.phase.seances.map((_, i) => i + 1), [`
-          <tr><th class="st-seance">${escHtml(a.phase.nom || 'Phase')}</th>${a.phase.seances.map((s, i) =>
-            `<td><span class="st-case ${s.faite ? 'on' : ''}" data-info="Séance ${i + 1}${s.faite ? ` — faite${s.faite_le ? ' le ' + jour(s.faite_le) : ''}` : ''}"></span></td>`).join('')}</tr>`]);
+        + table(Array.from({ length: nb }, (_, i) => i + 1), suivies.map(({ phase: ph }) => `
+          <tr><th class="st-seance">${escHtml(ph.nom || 'Phase')}</th>${ph.seances.map((s, i) =>
+            `<td><span class="st-case ${s.faite ? 'on' : ''}" data-info="Séance ${i + 1}${s.faite ? ` — faite${s.faite_le ? ' le ' + jour(s.faite_le) : ''}` : ''}"></span></td>`).join('')}${'<td></td>'.repeat(nb - ph.seances.length)}</tr>`));
     }).join('');
     return renfo || cardioHtml ? renfo + cardioHtml : '';
   },
@@ -304,8 +305,9 @@ const FicheResume = {
     // Plans cardio en cours : phase en cours et séances faites dans cette phase
     const cardioHtml = cardio.filter(p => p.actif).map(p => {
       const a = avancementCardio(p);
-      return `<div>${escHtml(p.nom)}</div><div class="fr-sous">${!a.phase ? 'aucune séance'
-        : `${escHtml(a.phase.nom || 'Phase')} · ${a.prochaine ? `séance ${a.prochaine.n}/${a.phase.seances.length}` : 'terminé'}`}</div>`;
+      if (!a.phase) return `<div>${escHtml(p.nom)}</div><div class="fr-sous">aucune séance</div>`;
+      return `<div>${escHtml(p.nom)}</div>` + a.suivies.map(x => `<div class="fr-sous">${escHtml(x.phase.nom || 'Phase')} · ${
+        x.prochaine ? `séance ${x.prochaine}/${x.phase.seances.length}` : a.choisies ? 'finie' : 'terminé'}</div>`).join('');
     }).join('');
 
     const planHtml = plan
