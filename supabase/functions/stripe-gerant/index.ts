@@ -93,7 +93,16 @@ async function tout(chemin: string, params: Record<string, string> = {}) {
 function moyen(pm: any) {
   if (pm.type === 'card') return { type: 'carte', marque: pm.card.brand, fin: pm.card.last4, expire: `${String(pm.card.exp_month).padStart(2, '0')}/${pm.card.exp_year}` };
   if (pm.type === 'sepa_debit') return { type: 'sepa', marque: 'Prélèvement SEPA', fin: pm.sepa_debit.last4 };
+  if (pm.type === 'link') return { type: 'link', marque: 'Link', email: pm.link?.email || '' };
   return { type: pm.type };
+}
+
+// Moyen à débiter : celui par défaut dans Stripe ; sinon une carte ou un RIB SEPA
+// avant un compte Link (souvent refusé pour un paiement sans le client) ; sinon le plus récent
+function moyenADebiter(liste: any[], defaut?: string | null) {
+  return liste.find(x => x.id === defaut)
+    || liste.find(x => x.type === 'card' || x.type === 'sepa_debit')
+    || liste[0];
 }
 
 function abonnement(s: any) {
@@ -170,10 +179,11 @@ serve(async (req) => {
       const etats: Record<string, unknown> = {};
       for (let i = 0; i < ids.length; i += 10) {
         await Promise.all(ids.slice(i, i + 10).map(async id => {
-          const pm = await stripe(`customers/${id}/payment_methods`, { limit: '1' }).catch(() => ({ data: [] }));
+          const pm = await stripe(`customers/${id}/payment_methods`, { limit: '10' }).catch(() => ({ data: [] }));
+          const choisi = moyenADebiter(pm.data);
           const siens = abos.filter(s => s.customer === id && !['canceled', 'incomplete_expired'].includes(s.status));
           etats[id] = {
-            moyen: pm.data[0] ? moyen(pm.data[0]) : null,
+            moyen: choisi ? moyen(choisi) : null,
             abonnements: siens.map((s: any) => ({ statut: s.status, montant: (s.items?.data || []).reduce((t: number, it: any) => t + (it.price?.unit_amount || 0) * (it.quantity || 1), 0) / 100 })),
           };
         }));
@@ -234,7 +244,7 @@ serve(async (req) => {
           stripe(`customers/${cus}/payment_methods`, { limit: '10' }),
         ]);
         const defaut = fiche.invoice_settings?.default_payment_method;
-        const pm = moyens.data.find((x: any) => x.id === defaut) || moyens.data[0];
+        const pm = moyenADebiter(moyens.data, defaut);
         if (!pm) {
           const lien = await creerLien(cus, centimes, description, ligne.id);
           resultat = await maj({ statut: 'refuse', erreur: 'Aucune carte enregistrée', ...lien });

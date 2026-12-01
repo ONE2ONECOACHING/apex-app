@@ -225,7 +225,7 @@ const CoachClientFacturationPage = {
         ${autres.length ? `<div class="cf-aide">Aussi relié à ${autres.map(p => `<a href="#" onclick="event.preventDefault();Router.navigate('coach-client-facturation',{clientId:'${p.id}'})">${escHtml(`${p.prenom || ''} ${p.nom || ''}`.trim() || 'Client')}</a>`).join(', ')} : même carte, chacun garde ses propres prélèvements.</div>` : ''}
 
         <div class="cf-bloc-titre">Moyen de paiement</div>
-        ${f.moyens.length ? f.moyens.map(m => { const e = etatCarte(m.expire); return `<div class="cf-stripe-ligne ${e ? 'cf-stripe-alerte' : ''}">💳 ${escHtml(m.marque || m.type)} ···· ${escHtml(m.fin || '')}${m.expire ? ` · ${e === 'expiree' ? '<b>expirée</b> depuis' : e === 'bientot' ? '<b>expire ce mois-ci</b>,' : 'expire'} ${escHtml(m.expire)}` : ''}${m.defaut ? ' · <b>par défaut</b>' : ''}</div>`; }).join('')
+        ${f.moyens.length ? f.moyens.map(m => { const e = etatCarte(m.expire); return `<div class="cf-stripe-ligne ${e ? 'cf-stripe-alerte' : ''}">${m.type === 'link' ? `🔗 Link${m.email ? ' · ' + escHtml(m.email) : ''}` : `💳 ${escHtml(m.marque || m.type)} ···· ${escHtml(m.fin || '')}`}${m.expire ? ` · ${e === 'expiree' ? '<b>expirée</b> depuis' : e === 'bientot' ? '<b>expire ce mois-ci</b>,' : 'expire'} ${escHtml(m.expire)}` : ''}${m.defaut ? ' · <b>par défaut</b>' : ''}</div>`; }).join('')
           : '<div class="cf-stripe-ligne cf-stripe-alerte">Aucune carte ni RIB enregistré : impossible de prélever ce client.</div>'}
 
         <div class="cf-bloc-titre" style="margin-top:12px;">Abonnements Stripe</div>
