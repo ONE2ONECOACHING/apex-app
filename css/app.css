@@ -2250,3 +2250,4 @@ body.resume-replie .fr-replier { right: 5px; }
 .cf-suppl { border-top: 1px dashed var(--border-solid); padding-top: 10px; margin: 10px 0; }
 .cf-suppl-tete { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .fa-recherche { margin: 10px 0 6px; max-width: 360px; }
+.fa-acompleter.hidden, .fa-aucun.hidden { display: none; }
