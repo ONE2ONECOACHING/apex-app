@@ -91,7 +91,7 @@ const CoachCardioPlanPage = {
         const i = data.phases.findIndex(ph => ph.seances.some(s => !s.faite));
         this._phase = i >= 0 ? i : Math.max(0, data.phases.length - 1);
       } else this._phase = 0;
-      this._render();
+      this._render(true);
     } catch (e) {
       if (jeton !== this._jeton) return;
       document.getElementById('cpcContent').innerHTML = '<div class="alert alert-error">' + escHtml(e.message) + '</div>';
@@ -106,7 +106,14 @@ const CoachCardioPlanPage = {
   },
 
   // ── Affichage ─────────────────────────────────────────────────────────────
-  _render() {
+  // recentrer = true seulement à l'ouverture du plan ou d'une phase : la prochaine séance
+  // est alors amenée à l'écran. Sinon (case cochée, séance ajoutée…) l'écran reste où il était.
+  _render(recentrer = false) {
+    const pos = recentrer ? null : {
+      y: window.scrollY,
+      colonnes: document.querySelector('.cpc-colonnes')?.scrollLeft || 0,
+      onglets: document.querySelector('.cpc-onglets')?.scrollLeft || 0,
+    };
     this._envoyerAttente();
     EmojiPicker.fermer();
     this.fermerMenu();
@@ -185,15 +192,22 @@ const CoachCardioPlanPage = {
         ${colonnes}
         <button class="cpc-ajout-seance" onclick="CoachCardioPlanPage.ajouterSeance()">+ Séance</button>
       </div>` : '<div class="card">Aucune phase. Ajoute la première avec « + Phase ».</div>'}`;
-    // La prochaine séance à faire est visible sans défiler
-    document.querySelector('.cpc-seance.prochaine')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    if (recentrer) {
+      // La prochaine séance à faire est visible sans défiler
+      document.querySelector('.cpc-seance.prochaine')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    } else {
+      const col = document.querySelector('.cpc-colonnes'), ong = document.querySelector('.cpc-onglets');
+      if (col) col.scrollLeft = pos.colonnes;
+      if (ong) ong.scrollLeft = pos.onglets;
+      window.scrollTo(0, pos.y);
+    }
   },
 
   ouvrirPhase(i) {
     if (this._glisse) return;   // fin d'un glisser-déposer, pas un clic
     this._phase = i;
     try { sessionStorage.setItem('cpcPhase_' + this.data.id, i); } catch (_) {}
-    this._render();
+    this._render(true);
   },
 
   _seance(id) {
@@ -603,7 +617,8 @@ const CoachCardioPlanPage = {
 
   // ── Actions immédiates ────────────────────────────────────────────────────
   async _faire(action, message) {
-    try { await action(); this._render(); if (message) this._etat(message); }
+    const avant = this._phase;
+    try { await action(); this._render(this._phase !== avant); if (message) this._etat(message); }
     catch (e) { this._etat('Erreur : ' + e.message, true); toast('Erreur : ' + e.message, 'error'); }
   },
 
