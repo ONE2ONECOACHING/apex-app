@@ -286,7 +286,7 @@ const CoachClientEditPage = {
             <table class="st-table">
               <tr><th></th>${Array.from({ length: nb }, (_, i) => `<th>${i + 1}</th>`).join('')}</tr>
               ${suivies.map(({ phase: ph }) => `
-              <tr><th class="st-seance">${escHtml(ph.nom || 'Phase')}</th>${ph.seances.map((s, i) =>
+              <tr><th class="st-seance">${escHtml(ph.nom || 'Phase')}${derniereFaite(ph.seances, jour)}</th>${ph.seances.map((s, i) =>
                 `<td><span class="st-case ${s.faite ? 'on' : ''}" data-info="Séance ${i + 1}${s.faite ? ` — faite${s.faite_le ? ' le ' + jour(s.faite_le) : ''}` : ''}"></span></td>`).join('')}${'<td></td>'.repeat(nb - ph.seances.length)}</tr>`).join('')}
             </table>
           </div>` : '<div style="font-size:12px;color:var(--gray-light);">Aucune séance.</div>'}

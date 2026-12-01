@@ -36,6 +36,13 @@ function avancementCardio(plan) {
   };
 }
 
+// Sous le nom d'une phase (fiche › Infos, résumé) : date de sa dernière séance faite,
+// pour voir d'un coup d'œil quelle phase est en retard
+function derniereFaite(seances, jour) {
+  const d = seances.filter(s => s.faite && s.faite_le).map(s => s.faite_le).sort().pop();
+  return `<span class="st-derniere">${d ? jour(d) : '—'}</span>`;
+}
+
 const CoachCardioPlanPage = {
   cote: 'plan',        // 'modele' | 'plan'
   data: null,          // { id, nom, actif?, phases: [{ id, nom, ordre, seances: [...] }] }

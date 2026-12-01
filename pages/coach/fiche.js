@@ -256,11 +256,9 @@ const FicheResume = {
       const suivies = avancementCardio(p).suivies.filter(x => x.phase.seances.length);
       if (!suivies.length) return '';
       const nb = Math.max(...suivies.map(x => x.phase.seances.length));
-      const dates = (p.cardio_phases || []).flatMap(ph => ph.cardio_seances || []).filter(s => s.faite && s.faite_le).map(s => s.faite_le).sort();
-      const derniere = dates.length ? `dernière séance faite le <b>${jour(dates[dates.length - 1])}</b>` : 'aucune séance faite';
-      return `<div class="fr-sous" style="margin-top:8px;">🏃 ${escHtml(p.nom)}</div><div class="fr-sous fr-derniere">${derniere}</div>`
+      return `<div class="fr-sous" style="margin-top:8px;">🏃 ${escHtml(p.nom)}</div>`
         + table(Array.from({ length: nb }, (_, i) => i + 1), suivies.map(({ phase: ph }) => `
-          <tr><th class="st-seance">${escHtml(ph.nom || 'Phase')}</th>${ph.seances.map((s, i) =>
+          <tr><th class="st-seance">${escHtml(ph.nom || 'Phase')}${derniereFaite(ph.seances, jour)}</th>${ph.seances.map((s, i) =>
             `<td><span class="st-case ${s.faite ? 'on' : ''}" data-info="Séance ${i + 1}${s.faite ? ` — faite${s.faite_le ? ' le ' + jour(s.faite_le) : ''}` : ''}"></span></td>`).join('')}${'<td></td>'.repeat(nb - ph.seances.length)}</tr>`));
     }).join('');
     return renfo || cardioHtml ? renfo + cardioHtml : '';
