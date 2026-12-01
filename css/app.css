@@ -2244,3 +2244,5 @@ body.resume-replie .fr-replier { right: 5px; }
   .au-entete, .au-synthese, .au-encadre, .au-carte, .au-pastille, .au-num { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { margin: 14mm; }
 }
+.fr-derniere { font-size: 11.5px; margin: 2px 0 4px; }
+.fr-derniere b { color: var(--black); font-weight: 600; }
