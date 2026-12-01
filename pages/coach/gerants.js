@@ -250,7 +250,8 @@ const CoachGerantsPage = {
 
     // Fins d'engagement dans les 60 jours
     const dans60 = new Date(Date.now() + 60 * 864e5).toLocaleDateString('sv-SE'), ajd = auj.toLocaleDateString('sv-SE');
-    const fins = factus.filter(f => f.fin_engagement && f.fin_engagement >= ajd && f.fin_engagement <= dans60 && client(f.client_id)?.actif !== false)
+    const engagements = factus.flatMap(f => [f, ...(f.abonnements_suppl || []).map(a => ({ client_id: f.client_id, fin_engagement: a.fin_engagement }))]);
+    const fins = engagements.filter(f => f.fin_engagement && f.fin_engagement >= ajd && f.fin_engagement <= dans60 && client(f.client_id)?.actif !== false)
       .sort((a, b) => a.fin_engagement.localeCompare(b.fin_engagement));
     blocs.push(`<div class="ge-surv-titre">Fins d'engagement dans les 60 jours <span>${fins.length}</span></div>` + (fins.length
       ? fins.map(f => `<div class="ge-surv-ligne" ${lien(f.client_id)}><span>${escHtml(this._nomClient(client(f.client_id)))}</span>

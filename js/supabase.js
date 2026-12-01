@@ -307,11 +307,39 @@ const db = {
     return data;
   },
 
+  // Facturation d'un client, avec ses abonnements en plus (abonnements_suppl)
   async getFacturationClient(clientId) {
-    const { data, error } = await getSupabase()
-      .from('facturation_clients').select('*').eq('client_id', clientId).maybeSingle();
+    const sb = getSupabase();
+    const [{ data, error }, { data: suppl, error: e2 }] = await Promise.all([
+      sb.from('facturation_clients').select('*').eq('client_id', clientId).maybeSingle(),
+      sb.from('facturation_abonnements').select('*').eq('client_id', clientId).order('cree_le'),
+    ]);
     if (error) throw error;
-    return data;
+    if (e2) throw e2;
+    return data || suppl?.length ? { ...(data || {}), abonnements_suppl: suppl || [] } : null;
+  },
+
+  // Abonnements en plus d'un client : la liste remplace l'ancienne (lignes retirées supprimées)
+  async saveAbonnementsSuppl(clientId, liste) {
+    const sb = getSupabase();
+    const { data: avant, error } = await sb.from('facturation_abonnements').select('id').eq('client_id', clientId);
+    if (error) throw error;
+    const garder = new Set(liste.filter(a => a.id).map(a => a.id));
+    const retires = (avant || []).map(a => a.id).filter(id => !garder.has(id));
+    for (const a of liste) {
+      const champs = { client_id: clientId, formule_id: a.formule_id || null, montant: a.montant, debut: a.debut || null, fin_engagement: a.fin_engagement || null };
+      const { error: e } = a.id
+        ? await sb.from('facturation_abonnements').update(champs).eq('id', a.id)
+        : await sb.from('facturation_abonnements').insert(champs);
+      if (e) throw e;
+    }
+    if (retires.length) {
+      const { error: e } = await sb.from('facturation_abonnements').delete().in('id', retires);
+      if (e) throw e;
+    }
+    const { data, error: e3 } = await sb.from('facturation_abonnements').select('*').eq('client_id', clientId).order('cree_le');
+    if (e3) throw e3;
+    return data || [];
   },
 
   async saveFacturationClient(clientId, champs) {
@@ -322,10 +350,21 @@ const db = {
     return data;
   },
 
+  // Facturation de tous les clients, chacune avec ses abonnements en plus (abonnements_suppl)
   async getFacturationsClients() {
-    const { data, error } = await getSupabase().from('facturation_clients').select('*');
+    const sb = getSupabase();
+    const [{ data, error }, { data: suppl, error: e2 }] = await Promise.all([
+      sb.from('facturation_clients').select('*'),
+      sb.from('facturation_abonnements').select('*').order('cree_le'),
+    ]);
     if (error) throw error;
-    return data || [];
+    if (e2) throw e2;
+    const parClient = new Map();
+    (suppl || []).forEach(a => parClient.set(a.client_id, [...(parClient.get(a.client_id) || []), a]));
+    const liste = (data || []).map(f => ({ ...f, abonnements_suppl: parClient.get(f.client_id) || [] }));
+    for (const [client_id, abonnements_suppl] of parClient)
+      if (!liste.some(f => f.client_id === client_id)) liste.push({ client_id, abonnements_suppl });
+    return liste;
   },
 
   // Lecture du compte Stripe (Edge Function stripe-gerant, gérants seulement)

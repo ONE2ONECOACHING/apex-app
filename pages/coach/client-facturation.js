@@ -107,6 +107,9 @@ const CoachClientFacturationPage = {
             <div class="field"><label class="field-label">Fin d'engagement</label>
               <input class="input" id="cfFin" type="date" value="${f.fin_engagement || ''}"></div>
           </div>
+          <div id="cfSuppl"></div>
+          <button class="btn btn-secondary btn-small" onclick="CoachClientFacturationPage.ajouterAbonnement()">+ Ajouter un abonnement</button>
+          <div class="cf-aide">Ex. un abonnement en individuel et un abonnement en duo, chacun prélevé par Stripe.</div>
         </div>
 
         <div class="cf-bloc ${mode === 'consommation' || mode === 'mixte' ? '' : 'hidden'}" id="cfConso">
@@ -128,7 +131,69 @@ const CoachClientFacturationPage = {
         <div id="cfMsg" style="margin-top:0.75rem;"></div>
       </div>
       <div class="card" id="cfStripe"></div>`;
+    this.suppl = (f.abonnements_suppl || []).map(a => ({ ...a }));
+    this._afficherSuppl();
     this._afficherStripe();
+  },
+
+  // ── Abonnements en plus (ex. individuel + duo) ────────────────────────────
+  // this.suppl = liste modifiée sur place ; enregistrée avec le reste par « Enregistrer »
+  _optionsFormules(choisie) {
+    return `<option value="">— Aucune (montant libre) —</option>` + this.formules.filter(x => x.actif || x.id === choisie)
+      .map(x => `<option value="${x.id}" ${x.id === choisie ? 'selected' : ''}>${escHtml(x.nom)} · ${euros(x.prix_mensuel)}${x.duree_mois ? ` · ${x.duree_mois} mois` : ''}${x.actif ? '' : ' (retirée)'}</option>`).join('');
+  },
+
+  _afficherSuppl() {
+    const zone = document.getElementById('cfSuppl');
+    if (!zone) return;
+    zone.innerHTML = this.suppl.map((a, i) => `
+      <div class="cf-suppl">
+        <div class="cf-suppl-tete">
+          <span class="cf-bloc-titre" style="margin:0;">Abonnement ${i + 2}</span>
+          <button class="btn btn-ghost btn-small" style="color:var(--error);" onclick="CoachClientFacturationPage.retirerAbonnement(${i})">× Retirer</button>
+        </div>
+        <div class="field">
+          <label class="field-label">Formule</label>
+          <select class="input" onchange="CoachClientFacturationPage.majSuppl(${i}, 'formule_id', this.value)">${this._optionsFormules(a.formule_id)}</select>
+        </div>
+        <div class="cf-grille">
+          <div class="field"><label class="field-label">Montant par mois (€)</label>
+            <input class="input" type="number" min="0" step="0.01" value="${a.montant ?? ''}" oninput="CoachClientFacturationPage.majSuppl(${i}, 'montant', this.value)"></div>
+          <div class="field"><label class="field-label">Début de l'abonnement</label>
+            <input class="input" type="date" value="${a.debut || ''}" onchange="CoachClientFacturationPage.majSuppl(${i}, 'debut', this.value)"></div>
+          <div class="field"><label class="field-label">Fin d'engagement</label>
+            <input class="input" type="date" value="${a.fin_engagement || ''}" onchange="CoachClientFacturationPage.majSuppl(${i}, 'fin_engagement', this.value)"></div>
+        </div>
+      </div>`).join('');
+  },
+
+  ajouterAbonnement() {
+    this.suppl.push({ formule_id: null, montant: null, debut: new Date().toLocaleDateString('sv-SE'), fin_engagement: null });
+    this._afficherSuppl();
+  },
+
+  retirerAbonnement(i) {
+    if (!confirm('Retirer cet abonnement de la fiche ?\n\nRien n\'est modifié dans Stripe. Pense à « Enregistrer ».')) return;
+    this.suppl.splice(i, 1);
+    this._afficherSuppl();
+  },
+
+  // Formule choisie : montant et fin d'engagement remplis comme pour le premier abonnement
+  majSuppl(i, champ, valeur) {
+    const a = this.suppl[i];
+    if (champ === 'montant') { a.montant = valeur === '' ? null : Number(valeur); return; }
+    a[champ] = valeur || null;
+    if (champ === 'formule_id' || champ === 'debut') {
+      const x = this.formules.find(y => y.id === a.formule_id);
+      if (champ === 'formule_id' && x) a.montant = x.prix_mensuel;
+      if (x?.duree_mois && a.debut) {
+        const [an, m, j] = a.debut.split('-').map(Number);
+        const fin = new Date(an, m - 1 + x.duree_mois, j);
+        fin.setDate(fin.getDate() - 1);
+        a.fin_engagement = fin.toLocaleDateString('sv-SE');
+      }
+      this._afficherSuppl();
+    }
   },
 
   // ── Stripe (lecture seule) ────────────────────────────────────────────────
@@ -273,7 +338,7 @@ const CoachClientFacturationPage = {
       prix_seance_duo: nombre('cfPrixDuo'),
       note: document.getElementById('cfNote').value.trim() || null,
     };
-    const manque = [abo && champs.montant_abonnement == null && 'le montant par mois',
+    const manque = [abo && (champs.montant_abonnement == null || this.suppl.some(a => a.montant == null)) && 'le montant par mois',
                     conso && champs.prix_seance == null && 'le prix par séance'].filter(Boolean);
     try {
       if (mode !== (this.client.mode_facturation || null)) {
@@ -283,6 +348,10 @@ const CoachClientFacturationPage = {
         if (typeof _ficheClients !== 'undefined') _ficheClients.delete(this.client.id);
       }
       this.factu = await db.saveFacturationClient(this.client.id, champs);
+      const suppl = await db.saveAbonnementsSuppl(this.client.id, this.suppl);
+      this.factu.abonnements_suppl = suppl;
+      this.suppl = suppl.map(a => ({ ...a }));
+      this._afficherSuppl();
       msg.innerHTML = manque.length
         ? `<div class="alert alert-error">Enregistré, mais il manque ${manque.join(' et ')} : ce client sera « à compléter » dans la facturation du mois.</div>`
         : '<div class="alert alert-success">✓ Enregistré</div>';

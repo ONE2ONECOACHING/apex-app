@@ -89,8 +89,11 @@ const CoachFacturationPage = {
       const f = factuPar.get(cl.id) || {};
       const toutes = seancesPar.get(cl.id) || [];
       const mode = cl.mode_facturation || '';
-      const abo = (mode === 'abonnement' || mode === 'mixte') && cl.actif !== false
-        && (!f.debut_abonnement || f.debut_abonnement <= finMois);
+      const avecAbo = (mode === 'abonnement' || mode === 'mixte') && cl.actif !== false;
+      const aboPrincipal = avecAbo && (!f.debut_abonnement || f.debut_abonnement <= finMois);
+      // Abonnements en plus (ex. individuel + duo) : comptés à partir de leur date de début
+      const suppl = avecAbo ? (f.abonnements_suppl || []).filter(a => !a.debut || a.debut <= finMois) : [];
+      const abo = aboPrincipal || suppl.length > 0;
       const facturees = mode === 'consommation' ? toutes : mode === 'mixte' ? toutes.filter(c => c.en_plus) : [];
       const nom = `${cl.prenom || ''} ${cl.nom || ''}`.trim() || 'Client';
       if (!mode) {
@@ -98,17 +101,20 @@ const CoachFacturationPage = {
         continue;
       }
       if (!abo && !facturees.length) continue;
-      const manque = [abo && f.montant_abonnement == null && 'montant par mois',
+      const manque = [((aboPrincipal && f.montant_abonnement == null) || suppl.some(a => a.montant == null)) && 'montant par mois',
                       facturees.length && f.prix_seance == null && 'prix par séance'].filter(Boolean);
       if (manque.length) { aCompleter.push({ cl, nom, raison: 'Manque : ' + manque.join(', '), nb: toutes.length }); continue; }
-      const montantAbo = abo ? Number(f.montant_abonnement) : 0;
+      const parties = [aboPrincipal && { nom: formulePar.get(f.formule_id)?.nom, montant: Number(f.montant_abonnement) },
+        ...suppl.map(a => ({ nom: formulePar.get(a.formule_id)?.nom, montant: Number(a.montant) }))].filter(Boolean);
+      const montantAbo = parties.reduce((t, x) => t + x.montant, 0);
+      const detailAbo = parties.length > 1 ? parties.map(x => `${x.nom ? x.nom + ' ' : ''}${euros(x.montant)}`).join(' + ') : '';
       const prix = Number(f.prix_seance || 0);
       const prixDuo = f.prix_seance_duo != null ? Number(f.prix_seance_duo) : prix;
       const nbDuo = facturees.filter(enDuo).length, nbSolo = facturees.length - nbDuo;
       const montantSeances = nbSolo * prix + nbDuo * prixDuo;
       const detail = [nbSolo && `${nbSolo} × ${euros(prix)}`, nbDuo && `${nbDuo} duo × ${euros(prixDuo)}`].filter(Boolean).join(' + ');
       lignes.push({
-        cl, nom, mode, formule: formulePar.get(f.formule_id)?.nom, montantAbo, abo,
+        cl, nom, mode, formule: parties.map(x => x.nom).filter(Boolean).join(' + ') || formulePar.get(f.formule_id)?.nom, montantAbo, abo, detailAbo,
         nb: facturees.length, aVenir: facturees.filter(c => new Date(c.debut) > maintenant).length,
         incluses: mode === 'abonnement' ? toutes.length : mode === 'mixte' ? toutes.length - facturees.length : 0,
         prix, prixDuo, nbSolo, nbDuo, detail, montantSeances, total: montantAbo + montantSeances,
@@ -416,7 +422,7 @@ const CoachFacturationPage = {
                 <td><div class="fa-nom">${escHtml(l.nom)}</div>${l.cl.actif === false ? '<div class="fa-sous">inactif</div>' : ''}</td>
                 <td>${modes[l.mode]}${l.formule ? `<div class="fa-sous">${escHtml(l.formule)}</div>` : ''}</td>
                 <td class="fa-stripe" data-client="${l.cl.id}">${this._cus(l.cl.id) ? '<span class="fa-sous">…</span>' : '<span class="fa-sous">non relié</span>'}</td>
-                <td class="num">${l.abo ? euros(l.montantAbo) : '—'}${l.incluses ? `<div class="fa-sous">${l.incluses} séance${l.incluses > 1 ? 's' : ''} incluse${l.incluses > 1 ? 's' : ''}</div>` : ''}</td>
+                <td class="num">${l.abo ? euros(l.montantAbo) : '—'}${l.detailAbo ? `<div class="fa-sous">${escHtml(l.detailAbo)}</div>` : ''}${l.incluses ? `<div class="fa-sous">${l.incluses} séance${l.incluses > 1 ? 's' : ''} incluse${l.incluses > 1 ? 's' : ''}</div>` : ''}</td>
                 <td class="num">${l.nb ? `${l.detail}<div class="fa-sous">${euros(l.montantSeances)}${l.aVenir ? ` · ${l.aVenir} à venir` : ''}</div>` : '—'}</td>
                 <td class="num fa-tot">${euros(l.total)}</td>
                 <td class="fa-prelev" id="faPr_${l.cl.id}" onclick="event.stopPropagation()">${this._cellulePrelev(l)}</td>
