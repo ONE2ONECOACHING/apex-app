@@ -197,7 +197,7 @@ const CoachFacturationPage = {
           </div>
           <div class="field">
             <label class="field-label">Intitulé du prélèvement</label>
-            <input class="input" id="faLibelle" maxlength="200" value="${escHtml(this._libelleDefaut(l))}">
+            <input class="input" id="faLibelle" maxlength="200" value="${escHtml(this._libellePropose(l))}">
             <div class="cf-aide">Visible dans Stripe et sur le reçu envoyé au client.</div>
           </div>
           <div class="cf-aide">La carte enregistrée dans Stripe est débitée tout de suite, et le client reçoit un reçu par email. Si elle est refusée, l'app crée un lien de paiement à lui envoyer.</div>
@@ -210,10 +210,32 @@ const CoachFacturationPage = {
       </div>`;
   },
 
-  // Intitulé proposé, modifiable dans la fenêtre « Prélever »
+  // Intitulé proposé dans la fenêtre « Prélever » : celui que le gérant a tapé la dernière
+  // fois pour ce client (facturation_clients.libelle_prelevement, gardé avec {mois} et
+  // {detail} à la place du mois et du détail des séances), sinon l'intitulé par défaut
+  _moisTexte() {
+    return this.mois.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  },
+
   _libelleDefaut(l) {
-    const mois = this.mois.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-    return `ONE2ONE · Séances ${mois} (${l.detail})`;
+    return `ONE2ONE · Séances ${this._moisTexte()} (${l.detail})`;
+  },
+
+  _libellePropose(l) {
+    const modele = (this._d.factus.find(f => f.client_id === l.cl.id) || {}).libelle_prelevement;
+    return modele ? modele.replaceAll('{mois}', this._moisTexte()).replaceAll('{detail}', l.detail) : this._libelleDefaut(l);
+  },
+
+  // Intitulé tapé → modèle gardé pour les mois suivants (rien si c'est l'intitulé par défaut)
+  async _garderLibelle(l, libelle) {
+    const f = this._d.factus.find(x => x.client_id === l.cl.id);
+    const modele = libelle === this._libelleDefaut(l) ? null
+      : libelle.split(this._moisTexte()).join('{mois}').split(l.detail).join('{detail}');
+    if ((f?.libelle_prelevement || null) === modele) return;
+    try {
+      const enr = await db.saveFacturationClient(l.cl.id, { libelle_prelevement: modele });
+      if (f) f.libelle_prelevement = modele; else this._d.factus.push(enr);
+    } catch (e) { /* le prélèvement est fait ; l'intitulé sera retapé la prochaine fois */ }
   },
 
   fermerModal() { document.getElementById('faModal').innerHTML = ''; },
@@ -223,14 +245,16 @@ const CoachFacturationPage = {
     const montant = Math.round(Number(document.getElementById('faMontant').value) * 100) / 100;
     const msg = document.getElementById('faModalMsg');
     if (!(montant > 0)) { msg.innerHTML = '<div class="alert alert-error">Montant invalide.</div>'; return; }
+    const libelle = document.getElementById('faLibelle').value.replace(/\s+/g, ' ').trim() || this._libelleDefaut(l);
     const bouton = document.getElementById('faGo');
     bouton.disabled = true;
     bouton.textContent = 'Prélèvement…';
     try {
       const p = await db.stripe('prelever', {
         client_id: clientId, mois: this._moisCle(), montant,
-        libelle: document.getElementById('faLibelle').value.trim() || this._libelleDefaut(l),
+        libelle,
       });
+      this._garderLibelle(l, libelle);
       this._remplacerPrelev(p);
       if (p.statut === 'reussi') { this.fermerModal(); toast(`${euros(p.montant)} prélevés`, 'success'); }
       else if (p.statut === 'en_cours') { this.fermerModal(); toast('Prélèvement bancaire lancé (quelques jours)', 'success'); }
