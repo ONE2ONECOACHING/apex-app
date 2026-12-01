@@ -3,6 +3,8 @@
 // Séances facturées = coachings présents dans l'agenda ce mois-ci (un créneau
 // supprimé n'est pas facturé, une annulation tardive reste dans l'agenda) :
 //   consommation → tous ; mixte → seulement « en plus » ; abonnement → aucun.
+// Séance en duo = un autre client a un coaching avec le même coach à la même heure :
+// comptée au prix duo du client (facturation_clients.prix_seance_duo), sinon au prix par séance.
 // Montants calculés avec les tarifs actuels des clients (pas d'historique figé).
 
 const CoachFacturationPage = {
@@ -71,6 +73,13 @@ const CoachFacturationPage = {
     const factuPar = new Map(factus.map(f => [f.client_id, f]));
     const formulePar = new Map(formules.map(f => [f.id, f]));
     const seancesPar = new Map();
+    const parCreneau = new Map();   // coach + heure → clients (2 ou plus = duo)
+    for (const c of coachings) {
+      const k = c.coach_id + '|' + new Date(c.debut).getTime();
+      if (!parCreneau.has(k)) parCreneau.set(k, new Set());
+      parCreneau.get(k).add(c.client_id);
+    }
+    const enDuo = c => parCreneau.get(c.coach_id + '|' + new Date(c.debut).getTime()).size > 1;
     for (const c of coachings) {
       if (!seancesPar.has(c.client_id)) seancesPar.set(c.client_id, []);
       seancesPar.get(c.client_id).push(c);
@@ -93,12 +102,16 @@ const CoachFacturationPage = {
                       facturees.length && f.prix_seance == null && 'prix par séance'].filter(Boolean);
       if (manque.length) { aCompleter.push({ cl, nom, raison: 'Manque : ' + manque.join(', '), nb: toutes.length }); continue; }
       const montantAbo = abo ? Number(f.montant_abonnement) : 0;
-      const montantSeances = facturees.length * Number(f.prix_seance || 0);
+      const prix = Number(f.prix_seance || 0);
+      const prixDuo = f.prix_seance_duo != null ? Number(f.prix_seance_duo) : prix;
+      const nbDuo = facturees.filter(enDuo).length, nbSolo = facturees.length - nbDuo;
+      const montantSeances = nbSolo * prix + nbDuo * prixDuo;
+      const detail = [nbSolo && `${nbSolo} × ${euros(prix)}`, nbDuo && `${nbDuo} duo × ${euros(prixDuo)}`].filter(Boolean).join(' + ');
       lignes.push({
         cl, nom, mode, formule: formulePar.get(f.formule_id)?.nom, montantAbo, abo,
         nb: facturees.length, aVenir: facturees.filter(c => new Date(c.debut) > maintenant).length,
         incluses: mode === 'abonnement' ? toutes.length : mode === 'mixte' ? toutes.length - facturees.length : 0,
-        prix: Number(f.prix_seance || 0), montantSeances, total: montantAbo + montantSeances,
+        prix, prixDuo, nbSolo, nbDuo, detail, montantSeances, total: montantAbo + montantSeances,
       });
     }
     return { lignes, aCompleter };
@@ -176,11 +189,16 @@ const CoachFacturationPage = {
           <div class="modal-title">Prélever ${escHtml(l.nom)}
             <button class="modal-close" onclick="CoachFacturationPage.fermerModal()">×</button>
           </div>
-          <div class="cf-aide" style="font-size:13px;">Séances de ${titre} : ${l.nb} × ${euros(l.prix)} = <b>${euros(l.montantSeances)}</b>${l.mode === 'mixte' ? ' (séances « en plus » seulement, l\'abonnement est prélevé par Stripe)' : ''}</div>
+          <div class="cf-aide" style="font-size:13px;">Séances de ${titre} : ${l.detail} = <b>${euros(l.montantSeances)}</b>${l.mode === 'mixte' ? ' (séances « en plus » seulement, l\'abonnement est prélevé par Stripe)' : ''}</div>
           <div class="field" style="max-width:220px;">
             <label class="field-label">Montant à prélever (€)</label>
             <input class="input" id="faMontant" type="number" min="0.5" step="0.01" value="${l.montantSeances}"
               oninput="document.getElementById('faGo').textContent = 'Prélever ' + (Number(this.value) || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })">
+          </div>
+          <div class="field">
+            <label class="field-label">Intitulé du prélèvement</label>
+            <input class="input" id="faLibelle" maxlength="200" value="${escHtml(this._libelleDefaut(l))}">
+            <div class="cf-aide">Visible dans Stripe et sur le reçu envoyé au client.</div>
           </div>
           <div class="cf-aide">La carte enregistrée dans Stripe est débitée tout de suite, et le client reçoit un reçu par email. Si elle est refusée, l'app crée un lien de paiement à lui envoyer.</div>
           <div id="faModalMsg"></div>
@@ -190,6 +208,12 @@ const CoachFacturationPage = {
           </div>
         </div>
       </div>`;
+  },
+
+  // Intitulé proposé, modifiable dans la fenêtre « Prélever »
+  _libelleDefaut(l) {
+    const mois = this.mois.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    return `ONE2ONE · Séances ${mois} (${l.detail})`;
   },
 
   fermerModal() { document.getElementById('faModal').innerHTML = ''; },
@@ -205,7 +229,7 @@ const CoachFacturationPage = {
     try {
       const p = await db.stripe('prelever', {
         client_id: clientId, mois: this._moisCle(), montant,
-        detail: montant === l.montantSeances ? `${l.nb} × ${euros(l.prix)}` : '',
+        libelle: document.getElementById('faLibelle').value.trim() || this._libelleDefaut(l),
       });
       this._remplacerPrelev(p);
       if (p.statut === 'reussi') { this.fermerModal(); toast(`${euros(p.montant)} prélevés`, 'success'); }
@@ -369,7 +393,7 @@ const CoachFacturationPage = {
                 <td>${modes[l.mode]}${l.formule ? `<div class="fa-sous">${escHtml(l.formule)}</div>` : ''}</td>
                 <td class="fa-stripe" data-client="${l.cl.id}">${this._cus(l.cl.id) ? '<span class="fa-sous">…</span>' : '<span class="fa-sous">non relié</span>'}</td>
                 <td class="num">${l.abo ? euros(l.montantAbo) : '—'}${l.incluses ? `<div class="fa-sous">${l.incluses} séance${l.incluses > 1 ? 's' : ''} incluse${l.incluses > 1 ? 's' : ''}</div>` : ''}</td>
-                <td class="num">${l.nb ? `${l.nb} × ${euros(l.prix)}<div class="fa-sous">${euros(l.montantSeances)}${l.aVenir ? ` · ${l.aVenir} à venir` : ''}</div>` : '—'}</td>
+                <td class="num">${l.nb ? `${l.detail}<div class="fa-sous">${euros(l.montantSeances)}${l.aVenir ? ` · ${l.aVenir} à venir` : ''}</div>` : '—'}</td>
                 <td class="num fa-tot">${euros(l.total)}</td>
                 <td class="fa-prelev" id="faPr_${l.cl.id}" onclick="event.stopPropagation()">${this._cellulePrelev(l)}</td>
               </tr>`).join('') || '<tr><td colspan="7" class="fo-vide">Rien à facturer ce mois-ci.</td></tr>'}

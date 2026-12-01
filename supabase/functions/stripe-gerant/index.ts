@@ -199,8 +199,10 @@ serve(async (req) => {
       if (!cus) throw new Error('Ce client n\'est pas relié à Stripe.');
 
       const [a, m] = mois.split('-').map(Number);
+      // Intitulé choisi par le gérant dans la fenêtre « Prélever » (sinon intitulé par défaut)
+      const libelle = String(body.libelle || '').replace(/\s+/g, ' ').trim().slice(0, 200);
       const detail = String(body.detail || '').trim().slice(0, 80);
-      const description = `ONE2ONE · Séances ${MOIS[m - 1]} ${a}${detail ? ' (' + detail + ')' : ''}`;
+      const description = libelle || `ONE2ONE · Séances ${MOIS[m - 1]} ${a}${detail ? ' (' + detail + ')' : ''}`;
       const clientNom = `${client.prenom || ''} ${client.nom || ''}`.trim();
 
       // Une ligne « en cours » d'abord : l'index unique empêche un double prélèvement

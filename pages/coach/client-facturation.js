@@ -111,9 +111,13 @@ const CoachClientFacturationPage = {
 
         <div class="cf-bloc ${mode === 'consommation' || mode === 'mixte' ? '' : 'hidden'}" id="cfConso">
           <div class="cf-bloc-titre">Séances à la consommation</div>
-          <div class="field" style="max-width:220px;"><label class="field-label">Prix par séance (€)</label>
-            <input class="input" id="cfPrixSeance" type="number" min="0" step="0.01" value="${f.prix_seance ?? ''}"></div>
-          <div class="cf-aide">Duo sur deux comptes : indique ici la part de ce client.</div>
+          <div class="cf-grille">
+            <div class="field"><label class="field-label">Prix d'une séance individuelle (€)</label>
+              <input class="input" id="cfPrixSeance" type="number" min="0" step="0.01" value="${f.prix_seance ?? ''}"></div>
+            <div class="field"><label class="field-label">Prix d'une séance en duo, sa part (€)</label>
+              <input class="input" id="cfPrixDuo" type="number" min="0" step="0.01" value="${f.prix_seance_duo ?? ''}" placeholder="comme en individuel"></div>
+          </div>
+          <div class="cf-aide">Une séance est « en duo » quand un autre client a un coaching avec le même coach à la même heure dans l'agenda. Prix duo vide : la séance est comptée au prix individuel. Duo sur un seul compte (un seul créneau) : mettre le prix du duo complet en individuel.</div>
         </div>
 
         <div class="field">
@@ -265,6 +269,7 @@ const CoachClientFacturationPage = {
       debut_abonnement: document.getElementById('cfDebut').value || null,
       fin_engagement: document.getElementById('cfFin').value || null,
       prix_seance: nombre('cfPrixSeance'),
+      prix_seance_duo: nombre('cfPrixDuo'),
       note: document.getElementById('cfNote').value.trim() || null,
     };
     const manque = [abo && champs.montant_abonnement == null && 'le montant par mois',
