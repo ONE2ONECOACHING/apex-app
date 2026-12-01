@@ -2249,3 +2249,4 @@ body.resume-replie .fr-replier { right: 5px; }
 .st-derniere { display: block; font-size: 10.5px; font-weight: 500; color: #8A8A93; white-space: nowrap; }
 .cf-suppl { border-top: 1px dashed var(--border-solid); padding-top: 10px; margin: 10px 0; }
 .cf-suppl-tete { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.fa-recherche { margin: 10px 0 6px; max-width: 360px; }

@@ -123,6 +123,22 @@ const CoachFacturationPage = {
     return { lignes, aCompleter };
   },
 
+  // Liste « À compléter » : recherche par nom (sans tenir compte des accents ni des majuscules)
+  _sansAccents(t) {
+    return (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  },
+
+  filtrerACompleter(q) {
+    const mots = this._sansAccents(q).split(/\s+/).filter(Boolean);
+    let n = 0;
+    document.querySelectorAll('.fa-acompleter').forEach(el => {
+      const ok = mots.every(m => el.dataset.nom.includes(m));
+      el.classList.toggle('hidden', !ok);
+      if (ok) n++;
+    });
+    document.querySelector('.fa-aucun')?.classList.toggle('hidden', n > 0);
+  },
+
   // ── Prélèvement des séances (étape 6b-2) ──────────────────────────────────
   _moisCle() {
     return `${this.mois.getFullYear()}-${String(this.mois.getMonth() + 1).padStart(2, '0')}`;
@@ -434,11 +450,14 @@ const CoachFacturationPage = {
       ${aCompleter.length ? `
         <details class="card fa-details" ${aCompleter.some(a => a.nb) ? 'open' : ''}>
           <summary>À compléter (${aCompleter.length})${aCompleter.some(a => a.nb) ? ` · dont ${aCompleter.filter(a => a.nb).length} avec des séances ce mois-ci` : ''}</summary>
-          ${aCompleter.sort((a, b) => b.nb - a.nb || a.nom.localeCompare(b.nom, 'fr')).map(a => `
-            <div class="fa-acompleter" onclick="${fiche(a.cl.id)}">
+          <input class="input fa-recherche" type="search" placeholder="🔎 Chercher un client…"
+            oninput="CoachFacturationPage.filtrerACompleter(this.value)" onclick="event.stopPropagation()">
+          ${aCompleter.sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' })).map(a => `
+            <div class="fa-acompleter" data-nom="${escHtml(this._sansAccents(a.nom))}" onclick="${fiche(a.cl.id)}">
               <span class="fa-nom">${escHtml(a.nom)}</span>
               <span class="fa-sous">${a.raison}${a.nb ? ` · ${a.nb} séance${a.nb > 1 ? 's' : ''} ce mois-ci` : ''}</span>
             </div>`).join('')}
+          <div class="cf-aide fa-aucun hidden">Aucun client trouvé.</div>
         </details>` : ''}
 
       <details class="card fa-details">
