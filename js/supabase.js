@@ -352,6 +352,18 @@ const db = {
   },
 
   // Relie (ou délie, cus = null) un client de l'app à son client Stripe
+  // Autres clients de l'app reliés au même client Stripe (couple, duo : une seule carte)
+  async autresRelies(cus, clientId) {
+    const sb = getSupabase();
+    const { data, error } = await sb.from('facturation_clients').select('client_id')
+      .eq('stripe_customer_id', cus).neq('client_id', clientId);
+    if (error) throw error;
+    if (!data?.length) return [];
+    const { data: profils, error: e2 } = await sb.from('profiles').select('id, prenom, nom').in('id', data.map(x => x.client_id));
+    if (e2) throw e2;
+    return profils || [];
+  },
+
   async relierStripe(clientId, cus) {
     const { data, error } = await getSupabase()
       .from('facturation_clients').upsert({ client_id: clientId, stripe_customer_id: cus }, { onConflict: 'client_id' })

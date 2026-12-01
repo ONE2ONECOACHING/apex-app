@@ -205,7 +205,10 @@ const CoachGerantsPage = {
 
   _surveillerHtml() {
     const { clients, factus, formules, coachings, prelevements } = this.app;
-    const parCus = new Map(factus.filter(f => f.stripe_customer_id).map(f => [f.stripe_customer_id, f.client_id]));
+    // Un client Stripe peut être relié à plusieurs clients de l'app (couple, duo : une seule carte)
+    const parCus = new Map();
+    factus.filter(f => f.stripe_customer_id).forEach(f => parCus.set(f.stripe_customer_id, [...(parCus.get(f.stripe_customer_id) || []), f.client_id]));
+    const noms = ids => ids.map(i => this._nomClient(client(i))).join(' & ');
     const client = id => clients.find(c => c.id === id);
     const lien = id => `onclick="Router.navigate('coach-client-facturation',{clientId:'${id}'})"`;
     const blocs = [];
@@ -214,18 +217,19 @@ const CoachGerantsPage = {
     if (this.stripe?.abonnements) {
       const imp = this.stripe.abonnements.impayes;
       blocs.push(`<div class="ge-surv-titre">Abonnements impayés <span>${imp.length}</span></div>` + (imp.length
-        ? imp.map(x => { const id = parCus.get(x.customer); return `<div class="ge-surv-ligne" ${id ? lien(id) : ''}>
-            <span>${id ? escHtml(this._nomClient(client(id))) : 'Client Stripe pas relié à l\'app'}</span>
+        ? imp.map(x => { const ids = parCus.get(x.customer); return `<div class="ge-surv-ligne" ${ids ? lien(ids[0]) : ''}>
+            <span>${ids ? escHtml(noms(ids)) : 'Client Stripe pas relié à l\'app'}</span>
             <span class="cf-statut ko">${STRIPE_ABO[x.statut] || x.statut} · ${euros(x.montant)}/mois</span></div>`; }).join('')
         : '<div class="ge-surv-ok">Aucun ✓</div>'));
     } else if (!this.stripe) blocs.push('<div class="ge-surv-titre">Abonnements impayés <span class="ge-attente">…</span></div>');
 
     // Cartes expirées ou qui expirent ce mois-ci
     if (this.etats) {
-      const cartes = [...parCus].map(([cus, id]) => ({ id, e: this.etats[cus] }))
-        .filter(x => x.e?.moyen && etatCarte(x.e.moyen.expire) && client(x.id)?.actif !== false);
+      const cartes = [...parCus].map(([cus, ids]) => ({ ids: ids.filter(i => client(i)?.actif !== false), e: this.etats[cus] }))
+        .map(x => ({ ...x, id: x.ids[0] }))
+        .filter(x => x.e?.moyen && etatCarte(x.e.moyen.expire) && x.ids.length);
       blocs.push(`<div class="ge-surv-titre">Cartes expirées ou qui expirent ce mois-ci <span>${cartes.length}</span></div>` + (cartes.length
-        ? cartes.map(x => `<div class="ge-surv-ligne" ${lien(x.id)}><span>${escHtml(this._nomClient(client(x.id)))}</span>
+        ? cartes.map(x => `<div class="ge-surv-ligne" ${lien(x.id)}><span>${escHtml(noms(x.ids))}</span>
             <span class="cf-statut ko">···· ${escHtml(x.e.moyen.fin || '')} · ${escHtml(x.e.moyen.expire)}</span></div>`).join('')
         : '<div class="ge-surv-ok">Aucune ✓</div>'));
     } else if (factus.some(f => f.stripe_customer_id)) blocs.push('<div class="ge-surv-titre">Cartes expirées <span class="ge-attente">…</span></div>');

@@ -146,7 +146,7 @@ const CoachClientFacturationPage = {
     zone.innerHTML = `${titre}<div class="spinner"></div>`;
     const jeton = this._jeton;
     try {
-      const f = await db.stripe('fiche', { customer: cus });
+      const [f, autres] = await Promise.all([db.stripe('fiche', { customer: cus }), db.autresRelies(cus, this.client.id).catch(() => [])]);
       if (jeton !== this._jeton) return;
       const date = t => new Date(t * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
       zone.innerHTML = `${titre}
@@ -157,6 +157,7 @@ const CoachClientFacturationPage = {
             <button class="btn btn-secondary btn-small" onclick="CoachClientFacturationPage.delierStripe()">Délier</button>
           </div>
         </div>
+        ${autres.length ? `<div class="cf-aide">Aussi relié à ${autres.map(p => `<a href="#" onclick="event.preventDefault();Router.navigate('coach-client-facturation',{clientId:'${p.id}'})">${escHtml(`${p.prenom || ''} ${p.nom || ''}`.trim() || 'Client')}</a>`).join(', ')} : même carte, chacun garde ses propres prélèvements.</div>` : ''}
 
         <div class="cf-bloc-titre">Moyen de paiement</div>
         ${f.moyens.length ? f.moyens.map(m => { const e = etatCarte(m.expire); return `<div class="cf-stripe-ligne ${e ? 'cf-stripe-alerte' : ''}">💳 ${escHtml(m.marque || m.type)} ···· ${escHtml(m.fin || '')}${m.expire ? ` · ${e === 'expiree' ? '<b>expirée</b> depuis' : e === 'bientot' ? '<b>expire ce mois-ci</b>,' : 'expire'} ${escHtml(m.expire)}` : ''}${m.defaut ? ' · <b>par défaut</b>' : ''}</div>`; }).join('')
