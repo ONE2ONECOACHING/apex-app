@@ -251,7 +251,10 @@ const CoachClientEditPage = {
           <table class="st-table">
             <tr><th></th>${colonnes.map(k => `<th>${k}</th>`).join('')}</tr>
             ${numeros.map(n => `
-              <tr><th class="st-seance">Séance ${n}</th>${colonnes.map(k => {
+              <tr><th class="st-seance">Séance ${n}${(() => {
+                const d = [...(cochees.get(n)?.values() || [])].sort((a, b) => b - a)[0];
+                return `<span class="st-derniere">${d ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '—'}</span>`;
+              })()}</th>${colonnes.map(k => {
                 const d = cochees.get(n)?.get(k);
                 return `<td><span class="st-case ${d ? 'on' : ''}" ${d ? `data-info="Faite le ${d.toLocaleDateString('fr-FR')}"` : ''}></span></td>`;
               }).join('')}</tr>`).join('')}

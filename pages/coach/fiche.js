@@ -238,16 +238,11 @@ const FicheResume = {
         cochees.get(n).set(l.semaine, l.faite_le);
       }
       // Date de la dernière séance cochée « faite » de chaque programme
-      const derniere = new Map();   // id de programme → date
-      for (const p of avecStudio) {
-        const ids = new Set(p.seances.map(s => s.id));
-        for (const l of semaines) if (ids.has(l.seance_id) && l.faite_le && (!derniere.get(p.id) || l.faite_le > derniere.get(p.id))) derniere.set(p.id, l.faite_le);
-      }
       const colonnes = Array.from({ length: nbSem }, (_, i) => i + 1);
-      renfo = avecStudio.map(p => `<div class="fr-sous fr-derniere">${avecStudio.length > 1 ? escHtml(p.nom) + ' · ' : ''}${
-        derniere.get(p.id) ? `dernière séance faite le <b>${jour(derniere.get(p.id))}</b>` : 'aucune séance faite'}</div>`).join('')
-        + table(colonnes, [...new Set(numeros.values())].sort((a, b) => a - b).map(n => `
-        <tr><th class="st-seance">Séance ${n}</th>${colonnes.map(k => {
+      // Sous « Séance N » : date de la dernière fois qu'elle a été cochée « faite »
+      const derniere = n => [...(cochees.get(n)?.values() || [])].filter(Boolean).sort().pop();
+      renfo = table(colonnes, [...new Set(numeros.values())].sort((a, b) => a - b).map(n => `
+        <tr><th class="st-seance">Séance ${n}<span class="st-derniere">${derniere(n) ? jour(derniere(n)) : '—'}</span></th>${colonnes.map(k => {
           const d = cochees.get(n)?.get(k);
           return `<td><span class="st-case ${d ? 'on' : ''}" ${d ? `data-info="Séance ${n}, semaine ${k} — faite le ${jour(d)}"` : ''}></span></td>`;
         }).join('')}</tr>`));
