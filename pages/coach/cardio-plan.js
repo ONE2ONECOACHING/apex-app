@@ -76,10 +76,12 @@ const CoachCardioPlanPage = {
     if (!id) { window.location.hash = this.cote === 'modele' ? '#coach-cardio-modeles' : '#coach-clients'; return; }
     document.getElementById('cpcNav').innerHTML = this.cote === 'modele'
       ? biblioNav('coach-cardio-modeles')
-      : coachClientNav(this.clientId, 'coach-cardio-plan') + '<div id="cpcPlans"></div>';
+      : coachClientNav(this.clientId, 'coach-cardio-plan') + '<div id="cpcPlans"></div><div id="notesPassation"></div>';
     if (this.cote === 'plan') barrePlansClient(this.clientId, id).then(html => {
       if (jeton === this._jeton && document.getElementById('cpcPlans')) document.getElementById('cpcPlans').innerHTML = html;
     });
+    // Notes « À savoir pour le prochain coaching », comme sur la grille du studio
+    if (this.cote === 'plan') NotesPassation.charger(this.clientId);
     try {
       const data = await db.getCardio(this.cote, id);
       if (jeton !== this._jeton) return;
