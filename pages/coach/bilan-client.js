@@ -215,6 +215,9 @@ const CoachBilanClientPage = {
       if (!templateId) {
         await db.removeBilanAssignation(this.clientId);
         this.assignation = null;
+        // La base supprime ses bilans en attente (trigger retirer_bilans_en_attente)
+        this.instances = await db.getBilanInstancesForCoach(this.clientId);
+        this.renderContent();
       } else {
         const saved = await db.upsertBilanAssignation({
           template_id: templateId, client_id: this.clientId,
@@ -224,7 +227,7 @@ const CoachBilanClientPage = {
         this.assignation = { ...saved, bilan_templates: this.templates.find(t => t.id === templateId) };
       }
       toast('✅ Assignation enregistrée', 'success');
-      msg.innerHTML = '';
+      if (msg) msg.innerHTML = '';
     } catch (e) {
       msg.innerHTML = '<div class="alert alert-error">' + escHtml(e.message) + '</div>';
     }
