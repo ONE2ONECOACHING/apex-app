@@ -1530,6 +1530,8 @@ body.coach-layout.coach-plein #app { max-width: none !important; }
 .cl-prog { font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-sous { display: block; font-size: 11px; color: #8A8A93; margin-top: 2px; }
 .cl-prog .cl-sous { display: inline; }
+.cl-ents { min-width: 0; }
+.cl-ent + .cl-ent { margin-top: 6px; }
 .cl-muted { color: #A1A1AA; }
 .cl-vert { color: #059669; font-weight: 600; }
 .cl-rouge { color: #DC2626 !important; font-weight: 600; }

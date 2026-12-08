@@ -34,16 +34,17 @@ const CoachClientsPage = {
     this._recherche = '';
     try {
       const depuis = new Date(Date.now() - 56 * 864e5).toISOString().slice(0, 10);
-      const [clients, coachs, plans, programmes, bilans, suivis] = await Promise.all([
+      const [clients, coachs, plans, programmes, bilans, suivis, cardio] = await Promise.all([
         db.getTousClientsActifs(),
         db.getCoachs().catch(() => []),
         db.getAllActivePlans().catch(() => []),
         db.getCyclesClients(moi.id, true).catch(() => []),
         db.getBilansRecents(depuis).catch(() => []),
         db.getSuivisPourRetards().catch(() => []),
+        db.getCardioPlansEnCours(moi.id, true).catch(() => []),
       ]);
       this.coachs = coachs.filter(c => c.id !== COMPTE_PARTAGE_ID);
-      this._donnees = { plans, programmes, bilans, suivis };
+      this._donnees = { plans, programmes, bilans, suivis, cardio: cardio.flatMap(cyclesCardio) };
       this.lignes = this._construire(clients);
       this._renderFiltres();
       this._renderTableau();
@@ -54,7 +55,7 @@ const CoachClientsPage = {
 
   // ── Données d'une ligne ────────────────────────────────────────────────────
   _construire(clients, inactifs = false) {
-    const { plans, programmes, bilans, suivis } = this._donnees;
+    const { plans, programmes, bilans, suivis, cardio } = this._donnees;
     const avecPlan = new Set(plans.map(p => p.profile_id));
     // Retard : seulement pour les clients dont je peux lire le journal (référent,
     // gérants) ; sinon le journal arrive vide et tout paraîtrait en retard
@@ -68,6 +69,8 @@ const CoachClientsPage = {
         .map(p => ({ p, a: CoachAccueilPage._avancement(p) }))
         .sort((x, y) => x.a.restantes - y.a.restantes);
       const prog = progs[0] || null;
+      // Plan cardio : la phase suivie dont la fin est la plus proche
+      const cardios = cardio.filter(x => x.plan.client_id === c.id).sort((x, y) => x.a.restantes - y.a.restantes);
       const bilan = bilans.find(b => b.client_id === c.id) || null;
       // À lire : n'importe quel bilan rempli et pas lu (le samedi, le dernier envoyé est en attente)
       const aLire = bilans.some(b => b.client_id === c.id && b.statut === 'complete' && b.coach_lu === false);
@@ -75,12 +78,12 @@ const CoachClientsPage = {
       if (!inactifs) {
         if (retards.has(c.id)) alertes.push(['retard', 'Retard de suivi']);
         if (suivi && !avecPlan.has(c.id)) alertes.push(['sans_plan', 'Sans plan alimentaire']);
-        if (!prog) alertes.push(['sans_programme', 'Sans programme d\'entraînement']);
+        if (!prog && !cardios.length) alertes.push(['sans_programme', 'Sans programme d\'entraînement']);
         if (aLire) alertes.push(['bilan_a_lire', 'Bilan à lire']);
-        if (prog?.a.termine) alertes.push(['cycle_termine', 'Cycle terminé']);
+        if (prog?.a.termine || cardios[0]?.a.termine) alertes.push(['cycle_termine', 'Cycle terminé']);
       }
       return {
-        client: c, suivi, prog, autresProgs: progs.length - 1,
+        client: c, suivi, prog, autresProgs: progs.length - 1, cardio: cardios[0] || null, autresCardio: cardios.length - 1,
         plan: suivi ? avecPlan.has(c.id) : null,
         bilan, aLire, alertes,
       };
@@ -146,7 +149,7 @@ const CoachClientsPage = {
   _valeurTri(l, cle) {
     switch (cle) {
       case 'referent':  return this._referent(l.client).toLowerCase();
-      case 'programme': return l.prog ? l.prog.a.restantes : 999;
+      case 'programme': return Math.min(l.prog ? l.prog.a.restantes : 999, l.cardio ? l.cardio.a.restantes : 999);
       case 'plan':      return l.plan === null ? 2 : l.plan ? 1 : 0;
       case 'bilan':     return l.aLire ? '0' : l.bilan ? '1' + (9e12 - new Date(l.bilan.completed_at || l.bilan.semaine).getTime()) : '9';
       case 'alertes':   return -l.alertes.length;
@@ -163,6 +166,16 @@ const CoachClientsPage = {
       .map(r => `${r.label.replace(/\?.*/, '').trim()} : ${r.reponse}/10`).join('\n');
     const [classe, texte] = b.statut !== 'complete' ? ['attente', 'En attente'] : l.aLire ? ['alire', 'À lire'] : ['lu', 'Lu'];
     return `<span class="cl-pastille ${classe}" ${scores ? `title="${escHtml(scores)}"` : ''}>${texte}</span>${quand ? `<span class="cl-sous">${quand}</span>` : ''}`;
+  },
+
+  // Programme renfo et / ou plan cardio (🏃), avec leur avancement
+  _entrainementHtml(l) {
+    const ligne = (nom, autres, a, texte) => `<div class="cl-ent">
+      <div class="cl-prog" data-info="${escHtml(nom)}">${escHtml(nom)}${autres > 0 ? ` <span class="cl-sous">+${autres}</span>` : ''}</div>
+      <span class="cl-sous ${a.termine ? 'cl-rouge' : a.restantes <= 0 ? 'cl-orange' : ''}">${texte}</span></div>`;
+    if (!l.prog && !l.cardio) return '<span class="cl-muted">Aucun</span>';
+    return `<div class="cl-ents">${l.prog ? ligne(l.prog.p.nom, l.autresProgs, l.prog.a, l.prog.a.termine ? 'terminé' : `sem. ${l.prog.a.faites}/${l.prog.a.nb}`) : ''}${
+      l.cardio ? ligne('🏃 ' + l.cardio.nom, l.autresCardio, l.cardio.a, l.cardio.a.texte) : ''}</div>`;
   },
 
   _renderTableau() {
@@ -185,10 +198,7 @@ const CoachClientsPage = {
             <tr onclick="CoachClientsPage.openClient('${c.id}')">
               <td data-label="Client"><div class="cl-nom">${escHtml(this._nom(c))}</div><span class="cl-sous">${TYPES_CLIENT[c.type_client] || ''}</span></td>
               <td data-label="Référent">${escHtml(this._referent(c))}</td>
-              <td data-label="Entraînement">${l.prog
-                ? `<div class="cl-prog">${escHtml(l.prog.p.nom)}${l.autresProgs > 0 ? ` <span class="cl-sous">+${l.autresProgs}</span>` : ''}</div>
-                   <span class="cl-sous ${l.prog.a.termine ? 'cl-rouge' : l.prog.a.restantes <= 0 ? 'cl-orange' : ''}">${l.prog.a.termine ? 'terminé' : `sem. ${l.prog.a.faites}/${l.prog.a.nb}`}</span>`
-                : '<span class="cl-muted">Aucun</span>'}</td>
+              <td data-label="Entraînement">${this._entrainementHtml(l)}</td>
               <td data-label="Nutrition">${l.plan === null ? '<span class="cl-muted">—</span>' : l.plan ? '<span class="cl-vert">Actif</span>' : '<span class="cl-rouge">Sans plan</span>'}</td>
               <td data-label="Bilan">${this._bilanHtml(l)}</td>
               <td data-label="Alertes">${l.alertes.map(a => `<span class="cl-alerte ${a[0]}">${a[1]}</span>`).join('') || ''}</td>

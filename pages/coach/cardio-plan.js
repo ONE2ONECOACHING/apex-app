@@ -36,6 +36,27 @@ function avancementCardio(plan) {
   };
 }
 
+// Cycles d'un plan cardio (tableau de bord, page Clients) : une ligne par phase suivie,
+// avec les mêmes repères qu'un programme renfo (CoachAccueilPage._avancement).
+//   termine   : phase active finie, ou plus aucune séance à faire dans le plan
+//   restantes : séances qui restent après la prochaine ; si le coach n'a coché aucune
+//               phase active, les phases suivantes s'enchaînent toutes seules et comptent
+function cyclesCardio(plan) {
+  const av = avancementCardio(plan);
+  const suivies = av.suivies.length ? av.suivies : [{ phase: null, faites: 0, prochaine: null }];
+  return suivies.map(x => {
+    const nb = x.phase ? x.phase.seances.length : 0;
+    const termine = av.total > 0 && nb > 0 && (av.choisies ? !x.prochaine : !av.prochaine);
+    const apres = av.choisies || !x.phase ? 0
+      : av.phases.slice(av.phases.indexOf(x.phase) + 1).reduce((n, ph) => n + ph.seances.filter(s => !s.faite).length, 0);
+    return {
+      plan, nom: [plan.nom, x.phase?.nom].filter(Boolean).join(' · '),
+      a: { faites: x.faites, nb, termine, restantes: !nb ? 0 : termine ? -1 : nb - x.faites - 1 + apres,
+           texte: !nb ? 'aucune séance' : termine ? 'terminé' : `séance ${x.faites}/${nb}` },
+    };
+  });
+}
+
 // Sous le nom d'une phase (fiche › Infos, résumé) : date de sa dernière séance faite,
 // pour voir d'un coup d'œil quelle phase est en retard
 function derniereFaite(seances, jour) {

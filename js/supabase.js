@@ -768,6 +768,16 @@ const db = {
     return progs;
   },
 
+  // Plans cardio en cours des clients actifs (tableau de bord : ceux dont je suis le
+  // référent ; tous = true : page Clients), avec l'état des séances
+  async getCardioPlansEnCours(coachId, tous = false) {
+    const { data, error } = await getSupabase().from('cardio_plans')
+      .select('id, nom, client_id, client:profiles!cardio_plans_client_id_fkey(prenom, nom, coach_referent_id, actif), cardio_phases(id, nom, ordre, active, cardio_seances(id, ordre, faite, faite_le))')
+      .eq('actif', true);
+    if (error) throw error;
+    return (data || []).filter(p => p.client?.actif !== false && (tous || p.client?.coach_referent_id === coachId));
+  },
+
   // Phase terminée « vue » : elle n'apparaît plus sur le tableau de bord
   async marquerCycleVu(programmeId) {
     const { error } = await getSupabase()

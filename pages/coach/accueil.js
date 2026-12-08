@@ -1,13 +1,14 @@
 // APEX APP — Coach : tableau de bord
 // 1. Mes coachings du jour (tous mes rendez-vous) ; gérants : leads à traiter
 // 2. Bilans à traiter, 3. Bilans en attente (relance), 4. Cycles d'entraînement :
-//    uniquement les clients dont je suis le coach référent.
+//    programmes renfo et plans cardio (🏃), uniquement les clients dont je suis le référent.
 
 const CoachAccueilPage = {
   coachings: [],
   aTraiter: [],
   enAttente: [],
   cycles: [],
+  cardio: [],
   retards: [],
   _relances: new Set(),   // bilans relancés pendant cette visite
 
@@ -30,12 +31,13 @@ const CoachAccueilPage = {
     this._relances = new Set();
     try {
       let suivis;
-      [this.coachings, this.aTraiter, this.enAttente, this.cycles, suivis] = await Promise.all([
+      [this.coachings, this.aTraiter, this.enAttente, this.cycles, suivis, this.cardio] = await Promise.all([
         db.getCoachingsDuJour(me.id).catch(() => []),
         db.getBilansATraiter(me.id).catch(() => []),
         db.getBilansEnAttente(me.id).catch(() => []),
         db.getCyclesClients(me.id).catch(() => []),
         db.getSuivisPourRetards().catch(() => []),
+        db.getCardioPlansEnCours(me.id).catch(() => []),
       ]);
       // Gérants : leads à traiter aujourd'hui (les miens + les nouveaux pas encore pris)
       this.leads = me.is_gerant ? await db.getLeadsDuJour(me.id).catch(() => null) : null;
@@ -154,16 +156,23 @@ const CoachAccueilPage = {
 
     const cycles = this.cycles
       .map(p => ({ p, a: this._avancement(p) }))
+      .concat(this.cardio.flatMap(cyclesCardio).map(c => ({ p: c.plan, a: c.a, cardio: c.nom })))
       .sort((x, y) => x.a.restantes - y.a.restantes);
     const cyclesHtml = cycles.length
-      ? cycles.map(({ p, a }) => `
+      ? cycles.map(({ p, a, cardio }) => cardio !== undefined ? `
+          <div class="ac-ligne" onclick="Router.navigate('coach-cardio-plan',{clientId:'${p.client_id}',planId:'${p.id}'})">
+            <span class="ac-nom">${this._nom(p.client)}</span>
+            <span class="ac-meta" data-info="${escHtml(cardio)}">🏃 ${escHtml(cardio)}</span>
+            <span class="ac-sem ${a.termine ? 'fin' : a.restantes <= 0 ? 'derniere' : ''}">${a.texte}</span>
+            <span class="ac-fleche">›</span>
+          </div>` : `
           <div class="ac-ligne" onclick="Router.navigate('coach-client-programme',{clientId:'${p.client_id}'})">
             <span class="ac-nom">${this._nom(p.client)}</span>
             <span class="ac-meta">${escHtml(p.nom)}</span>
             <span class="ac-sem ${a.termine ? 'fin' : a.restantes <= 0 ? 'derniere' : ''}">${a.termine ? 'terminé' : `sem. ${a.faites}/${a.nb}`}</span>
             ${a.termine ? `<button class="ac-cloche" title="Ne plus afficher cette phase terminée" onclick="event.stopPropagation();CoachAccueilPage.cycleVu('${p.id}')">✓ Vu</button>` : '<span class="ac-fleche">›</span>'}
           </div>`).join('')
-      : vide('Aucun programme en cours.');
+      : vide('Aucun programme ni plan cardio en cours.');
 
     document.getElementById('acContent').innerHTML = `
       <div class="ac-grille">
