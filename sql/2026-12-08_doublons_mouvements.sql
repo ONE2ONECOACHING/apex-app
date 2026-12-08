@@ -7,6 +7,8 @@
 -- ponctuation. Dans chaque groupe :
 --   - on garde le mouvement avec vidéo ; les autres (sans vidéo, ou avec la
 --     même vidéo) partent ;
+--   - « Fentes arrières aux haltères » rejoint « Fentes arrières avec haltères »
+--     et « Triceps extension corde » rejoint « Triceps extension à la corde » ;
 --   - aucun n'a de vidéo : on garde le plus complet / le plus utilisé ;
 --   - deux vidéos DIFFÉRENTES pour le même nom : on ne touche pas au groupe
 --     (sauf deux fois la même vidéo), à décider.
@@ -46,7 +48,11 @@ begin
   for d in
     with m as (
   select e.*,
-         btrim(regexp_replace(replace(regexp_replace(lower(normalize(e.nom, NFD)), '[\u0300-\u036f]', '', 'g'), 'œ', 'oe'), '[^a-z0-9]+', ' ', 'g')) as cle,
+         coalesce((select a.vers from (values   -- même mouvement écrit autrement (aperçu du 8 décembre 2026)
+                     ('fentes arrieres aux halteres', 'fentes arrieres avec halteres'),
+                     ('triceps extension corde',      'triceps extension a la corde')) a(de, vers)
+                   where a.de = btrim(regexp_replace(replace(regexp_replace(lower(normalize(e.nom, NFD)), '[\u0300-\u036f]', '', 'g'), 'œ', 'oe'), '[^a-z0-9]+', ' ', 'g'))),
+                  btrim(regexp_replace(replace(regexp_replace(lower(normalize(e.nom, NFD)), '[\u0300-\u036f]', '', 'g'), 'œ', 'oe'), '[^a-z0-9]+', ' ', 'g'))) as cle,
          coalesce(substring(e.youtube_url from '(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})'),
                   nullif(btrim(e.youtube_url), '')) as video,
          (select count(*) from public.client_prog_exercices x where x.exercice_id = e.id) as nb_clients,
@@ -101,7 +107,11 @@ commit;
 -- suivantes (« À DÉCIDER », « À VÉRIFIER ») n'ont pas été touchées.
 with m as (
   select e.*,
-         btrim(regexp_replace(replace(regexp_replace(lower(normalize(e.nom, NFD)), '[\u0300-\u036f]', '', 'g'), 'œ', 'oe'), '[^a-z0-9]+', ' ', 'g')) as cle,
+         coalesce((select a.vers from (values   -- même mouvement écrit autrement (aperçu du 8 décembre 2026)
+                     ('fentes arrieres aux halteres', 'fentes arrieres avec halteres'),
+                     ('triceps extension corde',      'triceps extension a la corde')) a(de, vers)
+                   where a.de = btrim(regexp_replace(replace(regexp_replace(lower(normalize(e.nom, NFD)), '[\u0300-\u036f]', '', 'g'), 'œ', 'oe'), '[^a-z0-9]+', ' ', 'g'))),
+                  btrim(regexp_replace(replace(regexp_replace(lower(normalize(e.nom, NFD)), '[\u0300-\u036f]', '', 'g'), 'œ', 'oe'), '[^a-z0-9]+', ' ', 'g'))) as cle,
          coalesce(substring(e.youtube_url from '(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})'),
                   nullif(btrim(e.youtube_url), '')) as video,
          (select count(*) from public.client_prog_exercices x where x.exercice_id = e.id) as nb_clients,
