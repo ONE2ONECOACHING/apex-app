@@ -62,9 +62,9 @@ commit;
 select 'Congés Christophe' as quoi, count(*) as jours
 from public.agenda_creneaux c join public.profiles p on p.id = c.coach_id
 where c.type = 'indispo' and c.journee_entiere and p.prenom ilike 'christophe%'
-  and c.debut >= '2026-12-23' and c.debut < '2027-01-05'
+  and c.debut >= timestamptz '2026-12-23 00:00 Europe/Paris' and c.debut < timestamptz '2027-01-05 00:00 Europe/Paris'
 union all
 select 'Studio fermé', count(*)
 from public.agenda_creneaux c
 where c.type = 'formation' and c.journee_entiere and c.notes = 'Studio fermé'
-  and c.debut >= '2026-12-23' and c.debut < '2027-01-05';
+  and c.debut >= timestamptz '2026-12-23 00:00 Europe/Paris' and c.debut < timestamptz '2027-01-05 00:00 Europe/Paris';
