@@ -511,8 +511,7 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical; min-height:
 .rec-etat.cuit { background: #FFF1E0; color: #B45309; }
 .rec-aide { font-size: 12px; color: var(--gray-light); margin-bottom: 6px; }
 .rec-boost span { color: var(--macro-p); }
-.rec-journal { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
-.rec-journal summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--gray); }
+.rec-journal { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem; }
 .rec-semaine-resume { font-size: 13px; color: var(--gray-light); margin-bottom: 0.6rem; }
 .rec-semaine-item { display: flex; align-items: center; gap: 10px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 10px 10px 14px; margin-bottom: 0.5rem; }
 .rec-semaine-nom { flex: 1; min-width: 0; cursor: pointer; font-weight: 700; font-size: 14px; color: var(--black); }

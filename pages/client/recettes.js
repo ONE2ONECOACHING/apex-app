@@ -311,7 +311,6 @@ const RecettesPage = {
         </div>`;
     };
 
-    const journalOuvert = !!document.querySelector('#recModal .rec-journal[open]');
     const creneau = document.getElementById('recCreneau')?.value;
     const contenu = `
           <div class="modal-title">
@@ -372,9 +371,8 @@ const RecettesPage = {
             <button class="btn btn-ghost" style="margin-top:0.5rem;" onclick="RecettesPage.retirerSemaine('${r.id}', true)">Retirer de ma semaine</button>`
           : `<button class="btn btn-primary" onclick="RecettesPage.ajouterSemaine()">📅 Ajouter à ma semaine</button>`}
 
-          <details class="rec-journal">
-            <summary>📖 Ajouter 1 portion au journal</summary>
-            <select class="input" id="recCreneau" style="margin:0.75rem 0;">
+          <div class="rec-journal">
+            <select class="input" id="recCreneau" style="margin-bottom:0.5rem;">
               <option value="petit_dejeuner">🌅 Petit-déjeuner</option>
               <option value="collation_matin">🍎 Collation matin</option>
               <option value="dejeuner" selected>🍽️ Déjeuner</option>
@@ -382,8 +380,8 @@ const RecettesPage = {
               <option value="diner">🌙 Dîner</option>
               <option value="collation_soir">🫖 Collation soir</option>
             </select>
-            <button class="btn btn-secondary" id="recBtnJournal" onclick="RecettesPage.ajouterJournal()">📖 Ajouter au journal</button>
-          </details>`;
+            <button class="btn btn-secondary" id="recBtnJournal" onclick="RecettesPage.ajouterJournal()">${this._libelleJournal()}</button>
+          </div>`;
 
     // Fenêtre déjà ouverte sur cette recette : on ne remplace que son contenu
     // (sinon l'animation d'ouverture rejoue et l'écran saute à chaque réglage)
@@ -398,7 +396,6 @@ const RecettesPage = {
           <div class="modal" data-fiche="${r.id}" style="padding-bottom:calc(1.5rem + env(safe-area-inset-bottom,12px));">${contenu}</div>
         </div>`;
     }
-    if (journalOuvert) document.querySelector('#recModal .rec-journal')?.setAttribute('open', '');
     if (creneau && document.getElementById('recCreneau')) document.getElementById('recCreneau').value = creneau;
   },
 
@@ -579,25 +576,31 @@ const RecettesPage = {
 
   // ── Journal (1 portion) ────────────────────────────────────────────────
 
+  _libelleJournal() {
+    const n = this._fiche?.portions || 1;
+    return `📖 Ajouter ${n} portion${n > 1 ? 's' : ''} au journal`;
+  },
+
   async ajouterJournal() {
     const f = this._fiche;
     const r = f && this._recette(f.id);
     const profile = Router.userProfile;
     if (!r || !profile) return;
     const m = this.macrosPortion(r, f.kcal, f.prot);
-    const suffix = [f.kcal ? `${f.kcal} kcal` : '', f.prot ? '+Prot' : ''].filter(Boolean).join(' · ');
+    const n = f.portions || 1;
+    const suffix = [n > 1 ? `${n} portions` : '', f.kcal ? `${f.kcal} kcal` : '', f.prot ? '+Prot' : ''].filter(Boolean).join(' · ');
     const btn = document.getElementById('recBtnJournal');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Ajout…'; }
     try {
       await db.addJournalEntry({
         profile_id: profile.id, date_entree: todayStr(), creneau: document.getElementById('recCreneau').value,
         nom: r.nom + (suffix ? ` (${suffix})` : ''),
-        calories: m.kcal, proteines: m.proteines, glucides: m.glucides, lipides: m.lipides, source: 'manuel',
+        calories: m.kcal * n, proteines: m.proteines * n, glucides: m.glucides * n, lipides: m.lipides * n, source: 'manuel',
       });
       toast('Ajouté au journal');
     } catch (e) {
       toast('Erreur : ' + e.message, 'error');
     }
-    if (btn) { btn.disabled = false; btn.textContent = '📖 Ajouter au journal'; }
+    if (btn) { btn.disabled = false; btn.textContent = this._libelleJournal(); }
   },
 };
