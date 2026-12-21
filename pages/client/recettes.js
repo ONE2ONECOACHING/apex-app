@@ -489,7 +489,8 @@ const RecettesPage = {
       this.ingredients(r, s.portions, s.kcal_portion, s.plus_proteines).forEach(i => {
         const u = this._uniteBase(i.unite);
         const mesure = ['g', 'ml', 'pièce', 'tranche', 'gousse'].includes(u);
-        const cle = i.nom.trim().toLowerCase() + '|' + (mesure ? u : '');
+        // g et ml s'additionnent (1 ml ≈ 1 g) : pas deux lignes pour le même produit
+        const cle = i.nom.trim().toLowerCase() + '|' + (u === 'ml' ? 'g' : mesure ? u : '');
         const l = lignes.get(cle) || { cle, nom: i.nom.trim(), unite: u, mesure, q: 0, rayon: i.rayon, recettes: new Set() };
         l.q += i.q;
         l.recettes.add(r.nom);

@@ -377,7 +377,7 @@ const CoachRecetteEditPage = {
     }
     if (cible === 'ajout') {
       const i = { nom: a.nom.replace(/\s+(crue?s?|cuite?s?)$/i, '').replace(/\s+\(.*\)$/, ''),
-                  quantite: a.mode === 'unit' ? 1 : 100, unite: a.mode === 'unit' ? 'pièce' : 'g' };
+                  quantite: a.mode === 'unit' ? 1 : 100, unite: a.mode === 'unit' ? 'pièce' : this._estLiquide(a) ? 'ml' : 'g' };
       this._relier(i, a);
       this.r.ingredients.push(i);
       document.getElementById('creAjout').value = '';
@@ -390,6 +390,11 @@ const CoachRecetteEditPage = {
     }
     this._rendreIngredients();
     this._rendreMacros();
+  },
+
+  // Règle de Benjamin : liquide = ml, se compte = pièces, le reste = g
+  _estLiquide(a) {
+    return /^(lait|boisson|huile|cr[èe]me fra[iî]che|b[ée]chamel|vinaigrette|sauce soja|sirop|jus|bi[èe]re|vin )/i.test(a.nom || '');
   },
 
   // Macros de l'option protéines, depuis l'aliment
