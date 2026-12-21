@@ -285,10 +285,7 @@ const RecettesPage = {
     else if (champ === 'kcal') f.kcal = valeur;
     else if (champ === 'prot') f.prot = !f.prot;
     else if (champ === 'pesee') this.pesee = valeur;
-    const scroll = document.querySelector('#recModal .modal')?.scrollTop || 0;
     this._rendreFiche();
-    const m = document.querySelector('#recModal .modal');
-    if (m) m.scrollTop = scroll;
   },
 
   _rendreFiche() {
@@ -314,9 +311,9 @@ const RecettesPage = {
         </div>`;
     };
 
-    document.getElementById('recModal').innerHTML = `
-      <div class="modal-overlay" onclick="if(event.target===this)RecettesPage.fermer()">
-        <div class="modal" style="padding-bottom:calc(1.5rem + env(safe-area-inset-bottom,12px));">
+    const journalOuvert = !!document.querySelector('#recModal .rec-journal[open]');
+    const creneau = document.getElementById('recCreneau')?.value;
+    const contenu = `
           <div class="modal-title">
             ${escHtml(r.nom)}
             <button class="modal-close" onclick="RecettesPage.fermer()">×</button>
@@ -386,9 +383,23 @@ const RecettesPage = {
               <option value="collation_soir">🫖 Collation soir</option>
             </select>
             <button class="btn btn-secondary" id="recBtnJournal" onclick="RecettesPage.ajouterJournal()">📖 Ajouter au journal</button>
-          </details>
-        </div>
-      </div>`;
+          </details>`;
+
+    // Fenêtre déjà ouverte sur cette recette : on ne remplace que son contenu
+    // (sinon l'animation d'ouverture rejoue et l'écran saute à chaque réglage)
+    const ouverte = document.querySelector(`#recModal .modal[data-fiche="${r.id}"]`);
+    if (ouverte) {
+      const scroll = ouverte.scrollTop;
+      ouverte.innerHTML = contenu;
+      ouverte.scrollTop = scroll;
+    } else {
+      document.getElementById('recModal').innerHTML = `
+        <div class="modal-overlay" onclick="if(event.target===this)RecettesPage.fermer()">
+          <div class="modal" data-fiche="${r.id}" style="padding-bottom:calc(1.5rem + env(safe-area-inset-bottom,12px));">${contenu}</div>
+        </div>`;
+    }
+    if (journalOuvert) document.querySelector('#recModal .rec-journal')?.setAttribute('open', '');
+    if (creneau && document.getElementById('recCreneau')) document.getElementById('recCreneau').value = creneau;
   },
 
   // ── Ma semaine ─────────────────────────────────────────────────────────
