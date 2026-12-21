@@ -228,7 +228,9 @@ const RecettesPage = {
     return `
       <div class="rec-card" onclick="RecettesPage.ouvrir('${r.id}')">
         <div class="rec-card-header">
-          <div class="rec-cat-icon">${cat.icon}</div>
+          ${r.photo_url
+            ? `<img class="rec-vignette" src="${escHtml(r.photo_url)}" alt="" loading="lazy">`
+            : `<div class="rec-cat-icon">${cat.icon}</div>`}
           <div class="rec-card-body">
             <div class="rec-card-nom">${escHtml(r.nom)}</div>
             <div class="rec-card-cat">${escHtml(cat.label)}${sel ? ' · <span class="rec-dans-semaine">✓ Ma semaine</span>' : ''}</div>
@@ -313,6 +315,7 @@ const RecettesPage = {
 
     const creneau = document.getElementById('recCreneau')?.value;
     const contenu = `
+          ${r.photo_url ? `<img class="rec-photo" src="${escHtml(r.photo_url)}" alt="">` : ''}
           <div class="modal-title">
             ${escHtml(r.nom)}
             <button class="modal-close" onclick="RecettesPage.fermer()">×</button>

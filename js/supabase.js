@@ -1210,7 +1210,7 @@ const db = {
   async getRecettesLite() {
     const { data, error } = await getSupabase()
       .from('recettes')
-      .select('id,nom,categorie,actif,position,portions_base,base_kcal,base_proteines,base_glucides,base_lipides,protein_boost')
+      .select('id,nom,categorie,actif,position,portions_base,photo_url,base_kcal,base_proteines,base_glucides,base_lipides,protein_boost')
       .eq('actif', true)
       .order('position');
     if (error) throw error;

@@ -464,6 +464,8 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical; min-height:
 .rec-card:active { transform: translateY(0); }
 .rec-card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .rec-cat-icon { font-size: 26px; line-height: 1; flex-shrink: 0; }
+.rec-vignette { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: var(--bg-soft, #f3f1ec); }
+.rec-photo { display: block; width: calc(100% + 3rem); max-width: none; margin: -1.5rem -1.5rem 1rem; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 24px 24px 0 0; background: #f3f1ec; }
 .rec-card-body { flex: 1; min-width: 0; }
 .rec-card-nom { font-size: 15px; font-weight: 700; color: var(--black); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.2px; }
 .rec-card-cat { font-size: 11px; color: var(--gray-muted); margin-top: 2px; font-weight: 500; }
