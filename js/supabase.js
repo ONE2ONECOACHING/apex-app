@@ -1210,7 +1210,7 @@ const db = {
   async getRecettesLite() {
     const { data, error } = await getSupabase()
       .from('recettes')
-      .select('id,nom,categorie,actif,position,base_kcal,base_proteines,base_glucides,base_lipides,protein_boost')
+      .select('id,nom,categorie,actif,position,portions_base,base_kcal,base_proteines,base_glucides,base_lipides,protein_boost')
       .eq('actif', true)
       .order('position');
     if (error) throw error;
@@ -1226,6 +1226,75 @@ const db = {
       .single();
     if (error) throw error;
     return data;
+  },
+
+  // Plusieurs recettes complètes (liste de courses)
+  async getRecettesDetail(ids) {
+    if (!ids.length) return [];
+    const { data, error } = await getSupabase().from('recettes').select('*').in('id', ids);
+    if (error) throw error;
+    return data || [];
+  },
+
+  // Toutes les recettes, actives ou non (bibliothèque des coachs)
+  async getRecettesCoach() {
+    const { data, error } = await getSupabase().from('recettes').select('*').order('position');
+    if (error) throw error;
+    return data || [];
+  },
+
+  async saveRecette(r) {
+    const champs = { nom: r.nom, categorie: r.categorie, ingredients: r.ingredients, preparation: r.preparation,
+      portions_base: r.portions_base, base_kcal: r.base_kcal, base_proteines: r.base_proteines,
+      base_glucides: r.base_glucides, base_lipides: r.base_lipides, protein_boost: r.protein_boost,
+      actif: r.actif, position: r.position };
+    const q = r.id
+      ? getSupabase().from('recettes').update(champs).eq('id', r.id)
+      : getSupabase().from('recettes').insert(champs);
+    const { data, error } = await q.select().single();
+    if (error) throw error;
+    return data;
+  },
+
+  async supprimerRecette(id) {
+    const { error } = await getSupabase().from('recettes').delete().eq('id', id);
+    if (error) throw error;
+  },
+
+  // Aliments par identifiant (recalcul des macros d'une recette)
+  async getAlimentsParIds(ids) {
+    if (!ids.length) return [];
+    const { data, error } = await getSupabase().from('aliments_bdd').select('*').in('id', ids);
+    if (error) throw error;
+    return data || [];
+  },
+
+  // « Ma semaine » : recettes choisies par le client (privé au client)
+  async getRecettesSemaine() {
+    const { data, error } = await getSupabase().from('recettes_semaine').select('*').order('ajoute_le');
+    if (error) throw error;
+    return data || [];
+  },
+
+  async setRecetteSemaine(recetteId, portions, kcalPortion, plusProteines) {
+    const { data, error } = await getSupabase().from('recettes_semaine')
+      .upsert({ client_id: Router.userProfile.id, recette_id: recetteId, portions,
+                kcal_portion: kcalPortion, plus_proteines: !!plusProteines },
+              { onConflict: 'client_id,recette_id' })
+      .select().single();
+    if (error) throw error;
+    return data;
+  },
+
+  async retirerRecetteSemaine(recetteId) {
+    const { error } = await getSupabase().from('recettes_semaine').delete()
+      .eq('client_id', Router.userProfile.id).eq('recette_id', recetteId);
+    if (error) throw error;
+  },
+
+  async viderRecettesSemaine() {
+    const { error } = await getSupabase().from('recettes_semaine').delete().eq('client_id', Router.userProfile.id);
+    if (error) throw error;
   },
 
   // ── Bilan hebdomadaire ────────────────────────────────────────

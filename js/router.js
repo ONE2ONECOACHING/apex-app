@@ -150,7 +150,7 @@ const Router = {
 
     // Cloisonnement role ↔ route
     const clientRoutes = ['dashboard', 'logbook', 'plan', 'snap', 'historique', 'recettes', 'client-bilan', 'onboarding', 'set-password', 'invite', 'mesure', 'entrainement', 'seance-active', 'tutorial', 'outils', 'menu', 'formation', 'messages'];
-    const coachRoutes = ['coach-clients', 'coach-client-edit', 'coach-plan-edit', 'coach-journal', 'coach-journal-view', 'coach-habits-edit', 'coach-bilan-templates', 'coach-bilan-client', 'coach-mesure-client', 'coach-exercices', 'coach-prog-templates', 'coach-prog-template-edit', 'coach-client-programme', 'coach-training-client', 'coach-client-suivi', 'coach-formations', 'coach-equipe', 'coach-agenda', 'coach-seance-studio', 'coach-accueil', 'coach-calcul-nutrition', 'coach-journal-suivi', 'coach-messagerie', 'coach-client-messages', 'coach-programme-archive', 'coach-suivi', 'coach-cardio-modeles', 'coach-cardio-modele', 'coach-cardio-plan', 'coach-client-notifs', 'coach-client-facturation', 'coach-formules', 'coach-facturation', 'coach-gerants', 'coach-crm', 'coach-audit'];
+    const coachRoutes = ['coach-clients', 'coach-client-edit', 'coach-plan-edit', 'coach-journal', 'coach-journal-view', 'coach-habits-edit', 'coach-bilan-templates', 'coach-bilan-client', 'coach-mesure-client', 'coach-exercices', 'coach-prog-templates', 'coach-prog-template-edit', 'coach-client-programme', 'coach-training-client', 'coach-client-suivi', 'coach-formations', 'coach-equipe', 'coach-agenda', 'coach-seance-studio', 'coach-accueil', 'coach-calcul-nutrition', 'coach-journal-suivi', 'coach-messagerie', 'coach-client-messages', 'coach-programme-archive', 'coach-suivi', 'coach-cardio-modeles', 'coach-cardio-modele', 'coach-cardio-plan', 'coach-client-notifs', 'coach-client-facturation', 'coach-formules', 'coach-facturation', 'coach-gerants', 'coach-crm', 'coach-audit', 'coach-recettes', 'coach-recette-edit'];
     if (this.userProfile) {
       if (this.userProfile.role === 'coach' && clientRoutes.includes(hash) && hash !== 'set-password') {
         window.location.hash = '#coach-accueil';
@@ -178,7 +178,7 @@ const Router = {
     if (typeof afficherFiche === 'function') afficherFiche(hash);
     // Écrans qui utilisent toute la largeur (les formulaires gardent une largeur limitée)
     document.body.classList.toggle('coach-plein', ['coach-agenda', 'coach-accueil', 'coach-messagerie',
-      'coach-seance-studio', 'coach-journal-suivi', 'coach-clients', 'coach-suivi', 'coach-client-messages', 'coach-cardio-plan', 'coach-cardio-modele', 'coach-prog-template-edit', 'coach-gerants', 'coach-crm', 'coach-audit', 'coach-facturation'].includes(hash));
+      'coach-seance-studio', 'coach-journal-suivi', 'coach-clients', 'coach-suivi', 'coach-client-messages', 'coach-cardio-plan', 'coach-cardio-modele', 'coach-prog-template-edit', 'coach-gerants', 'coach-crm', 'coach-audit', 'coach-facturation', 'coach-recette-edit'].includes(hash));
 
     // Charger la page avec transition
     this.currentPage = hash;
@@ -214,6 +214,8 @@ const Router = {
         case 'menu': app.innerHTML = MenuPage.render(); MenuPage.init(); break;
         case 'coach-mesure-client': app.innerHTML = CoachMesureClientPage.render(); CoachMesureClientPage.init(); break;
         case 'coach-exercices': app.innerHTML = CoachExercicesPage.render(); CoachExercicesPage.init(); break;
+        case 'coach-recettes': app.innerHTML = CoachRecettesPage.render(); CoachRecettesPage.init(); break;
+        case 'coach-recette-edit': app.innerHTML = CoachRecetteEditPage.render(); CoachRecetteEditPage.init(); break;
         case 'coach-prog-templates': app.innerHTML = CoachProgTemplatesPage.render(); CoachProgTemplatesPage.init(); break;
         case 'coach-prog-template-edit': app.innerHTML = CoachProgTemplateEditPage.render(); CoachProgTemplateEditPage.init(); break;
         case 'coach-client-programme': app.innerHTML = CoachClientProgrammePage.render(); CoachClientProgrammePage.init(); break;
@@ -415,7 +417,7 @@ const MENU_COACH = [
   { route: 'coach-suivi',           icone: '📋', label: 'Suivi',           ecrans: ['coach-suivi'], compteurSuivi: true },
   { route: 'coach-messagerie',      icone: '💬', label: 'Messagerie',      ecrans: ['coach-messagerie'], compteur: true },
   { route: 'coach-prog-templates',  icone: '📚', label: 'Bibliothèque',    ecrans: ['coach-prog-templates', 'coach-prog-template-edit',
-      'coach-exercices', 'coach-bilan-templates', 'coach-formations', 'coach-cardio-modeles', 'coach-cardio-modele'] },
+      'coach-exercices', 'coach-bilan-templates', 'coach-formations', 'coach-cardio-modeles', 'coach-cardio-modele', 'coach-recettes', 'coach-recette-edit'] },
   { route: 'coach-gerants',         icone: '📊', label: 'Chiffres du studio', ecrans: ['coach-gerants'], gerant: true },
   { route: 'coach-crm',             icone: '🎯', label: 'Leads',           ecrans: ['coach-crm', 'coach-audit'], gerant: true, compteurLeads: true },
   { route: 'coach-equipe',          icone: '🧑‍🤝‍🧑', label: 'Équipe',     ecrans: ['coach-equipe'], gerant: true },
@@ -461,6 +463,7 @@ function biblioNav(actif) {
     ['coach-prog-templates', 'Programmes'],
     ['coach-cardio-modeles', 'Plans cardio'],
     ['coach-exercices', 'Exercices'],
+    ['coach-recettes', 'Recettes'],
     ['coach-bilan-templates', 'Modèles de bilans'],
     ['coach-formations', 'Formations'],
   ];
