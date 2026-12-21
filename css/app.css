@@ -535,6 +535,7 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical; min-height:
 .cr-table td { padding: 10px 12px; border-bottom: 1px solid var(--border-light); }
 .cr-table tbody tr { cursor: pointer; }
 .cr-table tbody tr:hover { background: var(--accent-bg); }
+.cr-visible { width: 18px; height: 18px; accent-color: var(--success); cursor: pointer; }
 .cr-badge { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; }
 .cr-badge.gris { background: var(--card-bg); color: var(--gray); }
 .cr-badge.orange { background: #FFF1E0; color: #B45309; }

@@ -43,9 +43,11 @@ const CoachRecettesPage = {
   _rendreFiltres() {
     const cats = [...new Set(this.recettes.map(r => r.categorie))];
     document.getElementById('crFiltres').innerHTML = `<div class="rec-cats">
-      ${['all', ...Object.keys(REC_CATEGORIES), ...cats.filter(c => !REC_CATEGORIES[c])].map(c => {
-        const m = c === 'all' ? { icon: '🍴', label: 'Toutes' } : RecettesPage.catMeta(c);
-        const n = c === 'all' ? this.recettes.length : this.recettes.filter(r => r.categorie === c).length;
+      ${['all', 'masquees', ...Object.keys(REC_CATEGORIES), ...cats.filter(c => !REC_CATEGORIES[c])].map(c => {
+        const m = c === 'all' ? { icon: '🍴', label: 'Toutes' } : c === 'masquees' ? { icon: '🙈', label: 'Masquées' } : RecettesPage.catMeta(c);
+        const n = c === 'all' ? this.recettes.length : c === 'masquees' ? this.recettes.filter(r => !r.actif).length
+          : this.recettes.filter(r => r.categorie === c).length;
+        if (!n && c !== 'all') return '';
         return `<button class="rec-cat-btn${this._categorie === c ? ' active' : ''}"
           onclick="CoachRecettesPage._categorie='${escHtml(c)}';CoachRecettesPage._rendreFiltres();CoachRecettesPage._rendreListe()">
           ${m.icon} ${escHtml(m.label)} <span style="opacity:.6">${n}</span></button>`;
@@ -58,16 +60,19 @@ const CoachRecettesPage = {
   _rendreListe() {
     const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const q = norm(this._recherche.trim());
-    const liste = this.recettes.filter(r => (this._categorie === 'all' || r.categorie === this._categorie)
+    const liste = this.recettes.filter(r => (this._categorie === 'all' || r.categorie === this._categorie
+        || (this._categorie === 'masquees' && !r.actif))
       && (!q || norm(r.nom).includes(q) || (r.ingredients || []).some(i => norm(i.nom).includes(q))));
     const el = document.getElementById('crListe');
     if (!liste.length) { el.innerHTML = '<div class="empty-state"><div class="empty-text">Aucune recette.</div></div>'; return; }
     el.innerHTML = `<table class="cr-table">
-      <thead><tr><th>Recette</th><th>Catégorie</th><th>Portions</th><th>kcal / portion</th><th>P / G / L</th><th></th></tr></thead>
+      <thead><tr><th data-info="Cocher pour montrer la recette aux clients">Visible</th><th>Recette</th><th>Catégorie</th><th>Portions</th><th>kcal / portion</th><th>P / G / L</th><th></th></tr></thead>
       <tbody>${liste.map(r => {
         const m = RecettesPage.catMeta(r.categorie);
         const n = this._aRelier(r);
         return `<tr onclick="window.location.hash='#coach-recette-edit?id=${r.id}'">
+          <td onclick="event.stopPropagation()"><input type="checkbox" class="cr-visible" ${r.actif ? 'checked' : ''}
+            onchange="CoachRecettesPage.visible('${r.id}', this.checked)"></td>
           <td><strong>${escHtml(r.nom)}</strong>${r.actif ? '' : ' <span class="cr-badge gris">Masquée</span>'}
             ${n ? ` <span class="cr-badge orange">${n} ingrédient${n > 1 ? 's' : ''} à relier</span>` : ''}</td>
           <td>${m.icon} ${escHtml(m.label)}</td>
@@ -78,6 +83,16 @@ const CoachRecettesPage = {
         </tr>`;
       }).join('')}</tbody></table>`;
   },
+};
+
+CoachRecettesPage.visible = async function (id, actif) {
+  const r = this.recettes.find(x => x.id === id);
+  try {
+    await db.setRecetteVisible(id, actif);
+    if (r) r.actif = actif;
+    toast(actif ? 'Recette visible des clients' : 'Recette masquée');
+  } catch (e) { toast('Erreur : ' + e.message, 'error'); }
+  this._rendreListe();
 };
 
 const CR_UNITES = ['g', 'ml', 'pièce', 'tranche', 'gousse', 'c.à.c.', 'c.à.s.', 'pincée'];

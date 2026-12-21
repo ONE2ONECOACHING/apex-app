@@ -1256,6 +1256,11 @@ const db = {
     return data;
   },
 
+  async setRecetteVisible(id, actif) {
+    const { error } = await getSupabase().from('recettes').update({ actif }).eq('id', id);
+    if (error) throw error;
+  },
+
   async supprimerRecette(id) {
     const { error } = await getSupabase().from('recettes').delete().eq('id', id);
     if (error) throw error;
