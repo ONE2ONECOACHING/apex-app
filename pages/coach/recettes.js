@@ -117,7 +117,8 @@ const CoachRecetteEditPage = {
   },
 
   async init() {
-    const id = Router.getParams().id;
+    // L'identifiant est dans l'adresse (#coach-recette-edit?id=…), pas dans Router.getParams()
+    const id = new URLSearchParams(window.location.hash.split('?')[1] || '').get('id');
     this._modifie = false;
     this.aliments = {};
     try {
