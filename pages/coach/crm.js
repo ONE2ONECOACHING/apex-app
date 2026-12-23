@@ -406,6 +406,7 @@ const CoachCrmPage = {
                  <button class="btn btn-secondary btn-small" onclick="Router.navigate('coach-client-edit',{clientId:'${l.client_id}'})">Fiche client</button>`
               : `<button class="btn btn-primary btn-small" onclick="CoachCrmPage.creerClient('${id}')">👤 Créer le client</button>`}
             <button class="btn btn-secondary btn-small" onclick="CoachCrmPage.vente('${id}')">Changer la formule</button>
+            <button class="btn btn-secondary btn-small crm-perdu" onclick="CoachCrmPage.perdu('${id}')">S'est rétracté</button>
           </div></div>`;
       }
       case 'perdu':
@@ -681,13 +682,18 @@ const CoachCrmPage = {
 
   perdu(id) {
     const l = this.leads.find(x => x.id === id);
-    this._modal(`${escHtml(CRM.nom(l))} : perdu`, `
+    // Vente annulée (rétractation) : le lead ne compte plus dans les ventes
+    const annulee = l.etape === 'vente';
+    this._modal(`${escHtml(CRM.nom(l))} : ${annulee ? 's\'est rétracté' : 'perdu'}`, `
+      ${annulee ? `<div class="crm-aide">La vente est annulée : ce lead passe dans « Perdus » et ne compte plus dans les ventes.${l.client_id
+        ? ' Sa fiche client et son abonnement Stripe ne changent pas : passe-le inactif depuis sa fiche et arrête l\'abonnement dans Stripe si besoin.' : ''}</div>` : ''}
       <div class="field"><label class="field-label">Pourquoi ? (facultatif)</label>
         <textarea class="input" id="crmMotif" rows="3" placeholder="Trop cher, pas le bon moment, trop loin…">${escHtml(l.motif_perdu || '')}</textarea></div>`,
     'Classer en perdu', async () => {
       const motif = document.getElementById('crmMotif').value.trim();
-      const r = await this._maj(id, { etape: 'perdu', motif_perdu: motif || null, rappel_le: null, clos_le: new Date().toISOString() },
-        'Perdu' + (motif ? ` : ${motif}` : ''));
+      const r = await this._maj(id, { etape: 'perdu', motif_perdu: motif || null, rappel_le: null, clos_le: new Date().toISOString(),
+        ...(annulee ? { vente_le: null } : {}) },
+        (annulee ? 'Vente annulée (rétractation)' : 'Perdu') + (motif ? ` : ${motif}` : ''));
       return r ? true : false;
     });
   },
